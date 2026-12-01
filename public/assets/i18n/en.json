@@ -4351,5 +4351,8 @@
   "ai.grants.err_erased": "This account was deleted. Pick another one.",
   "ai.grants.err_not_eligible": "This account ({type}) cannot use the AI assistant.",
   "ai.requests.plan_allowance": "From their plan",
-  "ai.requests.doctor_tokens_hint": "Doctor: nothing to prefill. Balance now {balance}. One doctor question costs about 7,000–10,000 tokens."
+  "ai.requests.doctor_tokens_hint": "Doctor: nothing to prefill. Balance now {balance}. One doctor question costs about 7,000–10,000 tokens.",
+  "navbar.push.needs_install": "Turn on notifications",
+  "navbar.push.install_title": "Notifications on iPhone",
+  "navbar.push.install_text": "On iPhone, notifications work only from the Home Screen app (iOS 16.4 or later): 1. In Safari tap Share. 2. Tap \"Add to Home Screen\", then Add. 3. Open HAYAI Admin from the Home Screen and sign in. 4. Open this menu and tap \"Turn on notifications\", then Allow."
 }

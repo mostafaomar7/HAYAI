@@ -23,8 +23,13 @@ import { ApiService } from './api.service';
  */
 
 export type PushState =
-  /** No Push API, or Firebase says this browser cannot (iOS outside the home screen). */
+  /** No Push API, or Firebase says this browser cannot. */
   | 'unsupported'
+  /**
+   * iPhone / iPad in Safari: web notifications exist only for a site added to
+   * the Home Screen and opened from there (iOS 16.4+). The menu explains how.
+   */
+  | 'needs_install'
   /** The server has no Firebase config yet. */
   | 'unconfigured'
   | 'off'
@@ -76,8 +81,25 @@ export class PushService {
     }
   }
 
+  /** iPhone, iPad (which reports itself as a Mac), iPod. */
+  private isIos(): boolean {
+    const ua = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  /** Opened from the Home Screen icon, not inside Safari. */
+  private isStandalone(): boolean {
+    return window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  }
+
   private initialState(): PushState {
-    if (!this.isBrowser || !('Notification' in window) || !('serviceWorker' in navigator)) return 'unsupported';
+    if (!this.isBrowser) return 'unsupported';
+    // In Safari on iOS there is no Notification API at all: the dashboard has
+    // to be added to the Home Screen first. Said, instead of hiding the item.
+    if (this.isIos() && !this.isStandalone() && !('Notification' in window)) {
+      return this.config() ? 'needs_install' : 'unconfigured';
+    }
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) return 'unsupported';
     if (!this.config()) return 'unconfigured';
     if (Notification.permission === 'denied') return 'blocked';
     return Notification.permission === 'granted' && this.storedToken() ? 'on' : 'off';
@@ -91,7 +113,7 @@ export class PushService {
    * is signed in, so it is safe to repeat.
    */
   async resume(): Promise<void> {
-    if (this.state() === 'unsupported' || this.state() === 'unconfigured') return;
+    if (this.state() === 'unsupported' || this.state() === 'unconfigured' || this.state() === 'needs_install') return;
     if (Notification.permission !== 'granted') return;
     try {
       await this.register();
@@ -102,7 +124,7 @@ export class PushService {
 
   /** From a click — the "Turn on notifications" button. */
   async enable(): Promise<PushState> {
-    if (this.state() === 'unsupported' || this.state() === 'unconfigured') return this.state();
+    if (this.state() === 'unsupported' || this.state() === 'unconfigured' || this.state() === 'needs_install') return this.state();
     this.busy.set(true);
     try {
       const permission = await Notification.requestPermission();

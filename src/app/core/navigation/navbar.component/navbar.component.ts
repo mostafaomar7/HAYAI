@@ -58,6 +58,7 @@ export class NavbarComponent {
     // has focus Firebase hands the push here instead of showing it — so the
     // bell catches up and a toast says what arrived.
     void this.push.resume();
+    this.addAppManifest();
     this.push.foreground.pipe(takeUntilDestroyed()).subscribe(msg => {
       this.refreshUnreadCount();
       if (this.isNotificationOpen) this.loadFeed();
@@ -197,6 +198,13 @@ export class NavbarComponent {
    * load. Once refused, only the browser's site settings can undo it.
    */
   async togglePush() {
+    // iPhone in Safari: the steps to add the dashboard to the Home Screen,
+    // which is the only place iOS allows web notifications.
+    if (this.push.state() === 'needs_install') {
+      this.isUserMenuOpen = false;
+      this.dialog.info('navbar.push.install_title', 'navbar.push.install_text');
+      return;
+    }
     if (this.push.state() === 'blocked') {
       this.dialog.info('navbar.push.blocked_title', 'navbar.push.blocked_text');
       return;
@@ -205,6 +213,27 @@ export class NavbarComponent {
     if (state === 'on') this.dialog.toast('success', 'navbar.push.enabled');
     else if (state === 'blocked') this.dialog.info('navbar.push.blocked_title', 'navbar.push.blocked_text');
     else if (state === 'off') this.dialog.toast('warning', 'navbar.push.failed');
+  }
+
+  /**
+   * The dashboard's web app manifest, on dashboard pages only: "Add to Home
+   * Screen" then opens the dashboard as an app, which is what lets an iPhone
+   * receive its notifications. The public site never gets this link, so
+   * adding a site page to the Home Screen is not turned into the dashboard.
+   */
+  private addAppManifest(): void {
+    if (typeof document === 'undefined' || document.querySelector('link[rel="manifest"]')) return;
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = '/dashboard.webmanifest';
+    document.head.appendChild(link);
+    for (const [name, content] of [['apple-mobile-web-app-capable', 'yes'], ['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-title', 'HAYAI Admin']]) {
+      if (document.querySelector(`meta[name="${name}"]`)) continue;
+      const meta = document.createElement('meta');
+      meta.name = name;
+      meta.content = content;
+      document.head.appendChild(meta);
+    }
   }
 
   async logout() {
