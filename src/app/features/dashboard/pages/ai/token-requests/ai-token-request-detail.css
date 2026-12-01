@@ -163,3 +163,4 @@
   .detail-card { padding: 18px; }
   .detail-head { flex-direction: column; }
 }
+.pill-doctor   { background: #ede9fe; color: #6d28d9; margin-inline-start: 6px; }

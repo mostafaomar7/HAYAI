@@ -107,7 +107,7 @@ export class AiTokenRequests {
   typeKey(r: AiTokenRequest): string {
     const type = (r.user?.user_type || '').trim();
     if (!type) return '—';
-    return type === 'patient' || type === 'tourist' ? `ai.requests.type.${type}` : type;
+    return ['patient', 'tourist', 'doctor'].includes(type) ? `ai.requests.type.${type}` : type;
   }
 
   /** Thousands separated: a grant is five or six digits. */
@@ -116,7 +116,15 @@ export class AiTokenRequests {
   }
 
   noLimit(r: AiTokenRequest): boolean {
-    return r.monthly_limit === null || r.monthly_limit === undefined;
+    return !this.isDoctor(r) && (r.monthly_limit === null || r.monthly_limit === undefined);
+  }
+
+  /**
+   * Doctors ask too (2026-11-30). Their allowance comes from their plan, so
+   * there is no monthly limit or usage to show: "0 of —" would only mislead.
+   */
+  isDoctor(r: AiTokenRequest): boolean {
+    return (r.user?.user_type || '').trim() === 'doctor';
   }
 
   reviewer(r: AiTokenRequest): string {

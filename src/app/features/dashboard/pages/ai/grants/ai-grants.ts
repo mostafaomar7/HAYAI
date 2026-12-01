@@ -3,10 +3,13 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  AiAccount,
   AiAllocation,
   AiAllocationSource,
   AiInsightsService
 } from '../../../../../core/services/ai-insights.service';
+import { I18nService } from '../../../../../core/i18n/i18n.service';
+import { debounce } from '../../../../../shared/utils/debounce.util';
 import { DialogService } from '../../../../../core/services/dialog.service';
 import { TPipe } from '../../../../../core/i18n/t.pipe';
 import { CanManageDirective } from '../../../../../shared/directives/can-manage.directive';
@@ -37,6 +40,7 @@ export class AiGrants {
   private dialog = inject(DialogService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private i18n = inject(I18nService);
 
   readonly sources: AiAllocationSource[] = ['admin_grant', 'purchase', 'subscription', 'loyalty_points'];
 
@@ -59,7 +63,15 @@ export class AiGrants {
   saving = signal(false);
   formError = signal<string | null>(null);
   fieldErrors = signal<Record<string, string>>({});
-  fUser = signal('');
+  // The account is picked from a search (2026-11-30), never typed as a
+  // number: a doctor's profile number is not their account number, and a
+  // typed id could silently grant to a deleted clinic.
+  fSearch = signal('');
+  results = signal<AiAccount[]>([]);
+  searching = signal(false);
+  searched = signal(false);
+  picked = signal<AiAccount | null>(null);
+  private searchSeq = 0;
   fTokens = signal('');
   fEndsAt = signal('');
   fNotes = signal('');
@@ -77,8 +89,6 @@ export class AiGrants {
       const h = Number(q.get('highlight'));
       this.highlight.set(Number.isFinite(h) && h > 0 ? h : null);
       this.page.set(Math.max(1, Number(q.get('page')) || 1));
-      // Arriving for one account is the moment the account is already chosen.
-      if (this.userId() && !this.fUser()) this.fUser.set(String(this.userId()));
       this.load();
     });
   }
@@ -130,16 +140,85 @@ export class AiGrants {
     this.formOpen.set(true);
     this.formError.set(null);
     this.fieldErrors.set({});
+    // Arriving for one account: look it up by its account number and pick it
+    // when the search returns exactly that account.
+    const uid = this.userId();
+    if (uid && !this.picked()) {
+      this.fSearch.set(String(uid));
+      this.runSearch(String(uid), uid);
+    }
   }
 
   closeForm(): void {
     this.formOpen.set(false);
+    this.searchSeq++;
+    this.fSearch.set('');
+    this.results.set([]);
+    this.searched.set(false);
+    this.searching.set(false);
+    this.picked.set(null);
     this.fTokens.set('');
     this.fEndsAt.set('');
     this.fNotes.set('');
   }
 
-  setUser(v: string): void { this.fUser.set(v); }
+  setSearch(v: string): void {
+    this.fSearch.set(v);
+    this.picked.set(null);
+    this.fieldErrors.update(({ user_id: _drop, ...rest }) => rest);
+    const q = v.trim();
+    if (!q) {
+      this.results.set([]);
+      this.searched.set(false);
+      return;
+    }
+    this.searchLater(q);
+  }
+
+  private searchLater = debounce((q: string) => this.runSearch(q), 300);
+
+  private runSearch(q: string, autoPickId: number | null = null): void {
+    const seq = ++this.searchSeq;
+    this.searching.set(true);
+    this.svc.accounts(q.slice(0, 100)).subscribe({
+      next: rows => {
+        if (seq !== this.searchSeq) return; // an older answer, after a newer question
+        this.searching.set(false);
+        this.searched.set(true);
+        this.results.set(rows ?? []);
+        const exact = autoPickId ? (rows ?? []).find(r => r.id === autoPickId) : null;
+        if (exact) this.pick(exact);
+      },
+      error: () => {
+        if (seq !== this.searchSeq) return;
+        this.searching.set(false);
+        this.searched.set(true);
+        this.results.set([]);
+      }
+    });
+  }
+
+  pick(a: AiAccount): void {
+    this.picked.set(a);
+    this.results.set([]);
+    this.fieldErrors.update(({ user_id: _drop, ...rest }) => rest);
+  }
+
+  unpick(): void {
+    this.picked.set(null);
+    if (this.fSearch().trim()) this.runSearch(this.fSearch().trim());
+  }
+
+  /** "name · type · phone · balance" pieces for a search row. */
+  accountType(a: AiAccount | null | undefined): string {
+    const t = (a?.user_type || '').trim();
+    if (!t) return '—';
+    return ['patient', 'tourist', 'doctor'].includes(t) ? this.i18n.translate(`ai.requests.type.${t}`) : t;
+  }
+
+  accountName(a: AiAccount | null | undefined): string {
+    return (a?.name || '').trim() || a?.phone || a?.email || (a ? `#${a.id}` : '—');
+  }
   setTokens(v: string): void { this.fTokens.set(v); }
   setEndsAt(v: string): void { this.fEndsAt.set(v); }
   setNotes(v: string): void { this.fNotes.set(v); }
@@ -149,13 +228,12 @@ export class AiGrants {
     return Number.isInteger(n) ? n : NaN;
   }
 
-  userValue = computed(() => this.asInt(this.fUser()));
   tokensValue = computed(() => this.asInt(this.fTokens()));
   notesTooLong = computed(() => this.fNotes().length > this.notesMax);
 
   canSubmit = computed(() =>
     !this.saving() &&
-    this.userValue() > 0 &&
+    !!this.picked() &&
     this.tokensValue() > 0 &&
     !this.notesTooLong()
   );
@@ -164,11 +242,12 @@ export class AiGrants {
     if (!this.canSubmit()) return;
 
     // Real AI spend, and nobody is told it happened. Worth a stop.
+    const account = this.picked()!;
     const ok = await this.dialog.confirm({
       title: 'ai.grants.confirm_title',
       text: 'ai.grants.confirm_text',
       confirmText: 'ai.grants.submit',
-      params: { count: this.tokensValue(), id: this.userValue() }
+      params: { count: this.num(this.tokensValue()), name: this.accountName(account), id: account.id }
     });
     if (!ok) return;
 
@@ -176,20 +255,39 @@ export class AiGrants {
     this.formError.set(null);
     this.fieldErrors.set({});
     this.svc.createAllocation({
-      user_id: this.userValue(),
+      user_id: account.id,
       tokens: this.tokensValue(),
       ends_at: this.fEndsAt().trim() || null,
       notes: this.fNotes().trim() || null
     }).subscribe({
-      next: () => {
+      next: res => {
         this.saving.set(false);
+        const after = res?.user?.available_tokens;
+        const count = this.num(this.tokensValue());
         this.closeForm();
-        this.dialog.toast('success', 'ai.grants.created_toast');
+        // The balance AFTER the grant, as the API returns it on 201.
+        if (typeof after === 'number') {
+          this.dialog.toast('success', 'ai.grants.created_toast_balance', { count, name: this.accountName({ ...account, ...(res.user ?? {}) } as AiAccount), balance: this.num(after) });
+        } else {
+          this.dialog.toast('success', 'ai.grants.created_toast');
+        }
         this.load();
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
-        const errors = (err.error as { errors?: Record<string, string[]> } | null)?.errors;
+        const body = err.error as { errors?: Record<string, string[]>; error_code?: string; user_type?: string; data?: { user_type?: string } } | null;
+        const errors = body?.errors;
+        // The account cannot take a grant: say why, under the account picker.
+        if (body?.error_code === 'AI_GRANT_ACCOUNT_ERASED' || body?.error_code === 'AI_GRANT_ACCOUNT_NOT_ELIGIBLE') {
+          const type = body.user_type ?? body.data?.user_type ?? '';
+          this.fieldErrors.set({
+            user_id: body.error_code === 'AI_GRANT_ACCOUNT_ERASED'
+              ? this.i18n.translate('ai.grants.err_erased')
+              : this.i18n.translate('ai.grants.err_not_eligible', { type: type || '—' })
+          });
+          this.picked.set(null);
+          return;
+        }
         if (err.status === 422 && errors) {
           const flat: Record<string, string> = {};
           for (const [k, v] of Object.entries(errors)) flat[k] = Array.isArray(v) ? v[0] : String(v);

@@ -192,3 +192,4 @@
   .table-header { align-items: flex-start; }
   .tab-group { width: 100%; overflow-x: auto; }
 }
+.pill-doctor   { background: #EDE9FE; color: #6D28D9; }

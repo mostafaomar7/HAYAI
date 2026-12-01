@@ -926,7 +926,7 @@
   "ai.grants.prefer_request": "A grant made here notifies nobody. If this account asked through the app, approve their request in the queue instead: that tells them, and records the note they read.",
   "ai.grants.submit": "Grant",
   "ai.grants.confirm_title": "Confirm the grant",
-  "ai.grants.confirm_text": "{count} tokens will be added to account #{id}. This is real AI spend, and the account is not told.",
+  "ai.grants.confirm_text": "{count} tokens will be added to {name} (account #{id}). This is real AI spend, and the account is not told.",
   "ai.grants.created_toast": "The tokens were granted.",
   "ai.grants.save_failed": "The grant could not be saved.",
   "ai.requests.granted_tokens": "Tokens added",
@@ -4339,5 +4339,17 @@
   "users.signup_source.website": "Website",
   "users.signup_source.app": "App",
   "users.signup_source.website_hint": "Created from a website request",
-  "users.signup_source.no_password": "Created from a website request; no password yet"
+  "users.signup_source.no_password": "Created from a website request; no password yet",
+  "ai.grants.account": "Account",
+  "ai.grants.search_placeholder": "Phone, name, email or account number",
+  "ai.grants.search_hint": "Search, then pick the account. Only patients, tourists and doctors can use the assistant.",
+  "ai.grants.no_accounts": "No account that can use the assistant matches this.",
+  "ai.grants.balance": "balance {value}",
+  "ai.grants.change_account": "Change",
+  "ai.grants.summary": "Grant {count} tokens to {name} ({type}, now has {balance}).",
+  "ai.grants.created_toast_balance": "{count} tokens added to {name}. Balance: {balance}.",
+  "ai.grants.err_erased": "This account was deleted. Pick another one.",
+  "ai.grants.err_not_eligible": "This account ({type}) cannot use the AI assistant.",
+  "ai.requests.plan_allowance": "From their plan",
+  "ai.requests.doctor_tokens_hint": "Doctor: nothing to prefill. Balance now {balance}. One doctor question costs about 7,000–10,000 tokens."
 }

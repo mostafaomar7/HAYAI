@@ -11,7 +11,7 @@
     <div class="detail-card">
       <div class="detail-head">
         <div>
-          <h2>{{ who() }}</h2>
+          <h2>{{ who() }} @if (isDoctor()) { <span class="pill pill-doctor">{{ 'ai.requests.type.doctor' | t }}</span> }</h2>
           <p class="text-gray">
             {{ typeKey() | t }}
             @if (r.user?.phone; as phone) { · <span dir="ltr">{{ phone }}</span> }
@@ -51,15 +51,18 @@
       <h3>{{ 'ai.requests.at_request_time' | t }}</h3>
       <dl class="facts">
         <div><dt>{{ 'ai.requests.period' | t }}</dt><dd dir="ltr">{{ r.period || '—' }}</dd></div>
-        <div>
-          <dt>{{ 'ai.requests.monthly_limit' | t }}</dt>
-          <dd dir="ltr">
-            @if (r.monthly_limit === null || r.monthly_limit === undefined) {
-              {{ 'ai.requests.no_limit' | t }}
-            } @else { {{ num(r.monthly_limit) }} }
-          </dd>
-        </div>
-        <div><dt>{{ 'ai.requests.used' | t }}</dt><dd dir="ltr">{{ num(r.monthly_used) }}</dd></div>
+        <!-- A doctor's allowance is their plan's: no monthly limit or usage. -->
+        @if (!isDoctor()) {
+          <div>
+            <dt>{{ 'ai.requests.monthly_limit' | t }}</dt>
+            <dd dir="ltr">
+              @if (r.monthly_limit === null || r.monthly_limit === undefined) {
+                {{ 'ai.requests.no_limit' | t }}
+              } @else { {{ num(r.monthly_limit) }} }
+            </dd>
+          </div>
+          <div><dt>{{ 'ai.requests.used' | t }}</dt><dd dir="ltr">{{ num(r.monthly_used) }}</dd></div>
+        }
         <div><dt>{{ 'ai.requests.available' | t }}</dt><dd dir="ltr">{{ num(r.available_tokens) }}</dd></div>
         <div><dt>{{ 'common.created' | t }}</dt><dd>{{ r.created_at | date:'medium' }}</dd></div>
       </dl>
@@ -98,6 +101,9 @@
                 <span class="field-error">{{ fieldErrors()['tokens'] }}</span>
               } @else if (tokens() && tokensInvalid()) {
                 <span class="field-error">{{ 'ai.requests.tokens_invalid' | t }}</span>
+              } @else if (isDoctor()) {
+                <!-- Nothing to prefill for a doctor: a guide instead. -->
+                <span class="hint">{{ 'ai.requests.doctor_tokens_hint' | t : { balance: num(r.current_balance?.available_tokens) } }}</span>
               } @else {
                 <span class="hint">{{ 'ai.requests.tokens_hint' | t }}</span>
               }

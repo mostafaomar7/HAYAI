@@ -146,8 +146,14 @@ export class AiTokenRequestDetail {
   typeKey(): string {
     const type = (this.request()?.user?.user_type || '').trim();
     if (!type) return '—';
-    return type === 'patient' || type === 'tourist' ? `ai.requests.type.${type}` : type;
+    return ['patient', 'tourist', 'doctor'].includes(type) ? `ai.requests.type.${type}` : type;
   }
+
+  /**
+   * Doctors ask too (2026-11-30): their allowance is their plan's, so there is
+   * no monthly limit, nothing to prefill, and the amount is the admin's call.
+   */
+  isDoctor = computed(() => (this.request()?.user?.user_type || '').trim() === 'doctor');
 
   who(): string {
     const u = this.request()?.user;

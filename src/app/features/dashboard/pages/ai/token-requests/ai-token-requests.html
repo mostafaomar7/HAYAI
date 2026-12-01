@@ -50,11 +50,19 @@
                   @if (r.user?.phone; as phone) { <span class="sub" dir="ltr">{{ phone }}</span> }
                 </td>
 
-                <td class="text-gray">{{ typeKey(r) | t }}</td>
+                <td class="text-gray">
+                  @if (isDoctor(r)) {
+                    <span class="pill pill-doctor">{{ typeKey(r) | t }}</span>
+                  } @else { {{ typeKey(r) | t }} }
+                </td>
 
                 <td class="text-gray">
-                  <span dir="ltr">{{ usage(r) }}</span>
-                  @if (noLimit(r)) { <span class="sub">{{ 'ai.requests.no_limit' | t }}</span> }
+                  @if (isDoctor(r)) {
+                    <span class="sub">{{ 'ai.requests.plan_allowance' | t }}</span>
+                  } @else {
+                    <span dir="ltr">{{ usage(r) }}</span>
+                    @if (noLimit(r)) { <span class="sub">{{ 'ai.requests.no_limit' | t }}</span> }
+                  }
                 </td>
 
                 <td class="text-gray">

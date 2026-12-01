@@ -121,17 +121,46 @@
              door for somebody who asked through the app. -->
         <p class="notice warn">{{ 'ai.grants.prefer_request' | t }}</p>
 
-        <div class="form-grid">
-          <div class="form-group">
-            <label>{{ 'ai.grants.user_id' | t }} <span class="req">*</span></label>
-            <input type="number" min="1" step="1" dir="ltr" inputmode="numeric"
-                   [value]="fUser()" (input)="setUser($any($event.target).value)" />
-            @if (fieldErrors()['user_id']) {
-              <span class="field-error">{{ fieldErrors()['user_id'] }}</span>
-            } @else {
-              <span class="hint">{{ 'ai.grants.user_id_hint' | t }}</span>
+        <!-- The account: searched and picked, never typed as a number. -->
+        <div class="form-group full account-picker">
+          <label>{{ 'ai.grants.account' | t }} <span class="req">*</span></label>
+          @if (picked(); as a) {
+            <div class="picked-account">
+              <span>
+                <strong>{{ accountName(a) }}</strong>
+                <span class="sub">{{ accountType(a) }} · <span dir="ltr">{{ a.phone || a.email || ('#' + a.id) }}</span> · {{ 'ai.grants.balance' | t : { value: num(a.available_tokens) } }}</span>
+              </span>
+              <button type="button" class="link-btn" (click)="unpick()">{{ 'ai.grants.change_account' | t }}</button>
+            </div>
+          } @else {
+            <input type="search" autocomplete="off" [value]="fSearch()" maxlength="100"
+                   [placeholder]="'ai.grants.search_placeholder' | t"
+                   (input)="setSearch($any($event.target).value)" />
+            @if (searching()) {
+              <span class="hint">{{ 'common.loading' | t }}</span>
+            } @else if (results().length) {
+              <ul class="account-results" role="listbox">
+                @for (a of results(); track a.id) {
+                  <li role="option">
+                    <button type="button" (click)="pick(a)">
+                      <strong>{{ accountName(a) }}</strong>
+                      <span class="sub">{{ accountType(a) }} · <span dir="ltr">{{ a.phone || a.email || '—' }}</span> · {{ 'ai.grants.balance' | t : { value: num(a.available_tokens) } }} · <span dir="ltr">#{{ a.id }}</span></span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else if (searched() && fSearch().trim()) {
+              <span class="hint">{{ 'ai.grants.no_accounts' | t }}</span>
             }
-          </div>
+          }
+          @if (fieldErrors()['user_id']) {
+            <span class="field-error">{{ fieldErrors()['user_id'] }}</span>
+          } @else if (!picked()) {
+            <span class="hint">{{ 'ai.grants.search_hint' | t }}</span>
+          }
+        </div>
+
+        <div class="form-grid">
 
           <div class="form-group">
             <label>{{ 'ai.grants.tokens' | t }} <span class="req">*</span></label>
@@ -164,6 +193,11 @@
             <span class="hint">{{ 'ai.grants.notes_hint' | t }}</span>
           }
         </div>
+
+        <!-- Said once more, in full, before the button is live. -->
+        @if (picked() && tokensValue() > 0) {
+          <p class="grant-summary">{{ 'ai.grants.summary' | t : { count: num(tokensValue()), name: accountName(picked()), type: accountType(picked()), balance: num(picked()!.available_tokens) } }}</p>
+        }
 
         @if (formError()) { <div class="form-error">{{ formError()! | t }}</div> }
       </div>

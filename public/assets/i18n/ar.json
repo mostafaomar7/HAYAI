@@ -944,7 +944,7 @@
   "ai.grants.prefer_request": "المنح من هنا لا يُرسل أي إشعار. لو الحساب طلب الرصيد من التطبيق، وافق على طلبه من طابور الطلبات بدلًا من هذا، فالموافقة تُبلّغه وتُسجّل الملاحظة التي يقرأها.",
   "ai.grants.submit": "منح",
   "ai.grants.confirm_title": "تأكيد منح الرصيد",
-  "ai.grants.confirm_text": "سيُضاف {count} توكين للحساب رقم {id}. هذه تكلفة فعلية، ولن يصل للحساب أي إشعار.",
+  "ai.grants.confirm_text": "سيُضاف {count} توكن لـ {name} (الحساب رقم {id}). هذه تكلفة فعلية، ولن يصل للحساب أي إشعار.",
   "ai.grants.created_toast": "تم منح الرصيد.",
   "ai.grants.save_failed": "تعذّر منح الرصيد.",
   "ai.requests.granted_tokens": "الرصيد المضاف",
@@ -4394,5 +4394,17 @@
   "users.signup_source.website": "الموقع",
   "users.signup_source.app": "التطبيق",
   "users.signup_source.website_hint": "اتعمل من طلب على الموقع",
-  "users.signup_source.no_password": "اتعمل من طلب على الموقع، ولسه ما عملش باسورد"
+  "users.signup_source.no_password": "اتعمل من طلب على الموقع، ولسه ما عملش باسورد",
+  "ai.grants.account": "الحساب",
+  "ai.grants.search_placeholder": "رقم الموبايل أو الاسم أو الإيميل أو رقم الحساب",
+  "ai.grants.search_hint": "دوّر وبعدين اختار الحساب. المرضى والسياح والأطباء بس هم اللي يقدروا يستخدموا المساعد.",
+  "ai.grants.no_accounts": "مفيش حساب يقدر يستخدم المساعد بالبيانات دي.",
+  "ai.grants.balance": "الرصيد {value}",
+  "ai.grants.change_account": "تغيير",
+  "ai.grants.summary": "هيتمنح {count} توكن لـ {name} ({type}، رصيده دلوقتي {balance}).",
+  "ai.grants.created_toast_balance": "اتضاف {count} توكن لـ {name}. الرصيد: {balance}.",
+  "ai.grants.err_erased": "الحساب ده اتمسح. اختار حساب تاني.",
+  "ai.grants.err_not_eligible": "الحساب ده ({type}) مينفعش يستخدم مساعد الذكاء الاصطناعي.",
+  "ai.requests.plan_allowance": "من باقته",
+  "ai.requests.doctor_tokens_hint": "طبيب: مفيش رقم مقترح. رصيده دلوقتي {balance}. السؤال الواحد للطبيب بيكلف حوالي 7,000–10,000 توكن."
 }

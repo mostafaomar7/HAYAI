@@ -144,6 +144,26 @@ export interface AiAllocationQuery {
   per_page?: number;
 }
 
+/**
+ * An account the grant form can pick (2026-11-30): only types that can use the
+ * assistant (patients, tourists, doctors), never a deleted one. `id` is the
+ * ACCOUNT number — a doctor's profile number is a different number.
+ */
+export interface AiAccount {
+  id: number;
+  name?: string | null;
+  user_type?: string | null;
+  ai_audience?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  status?: string | null;
+  status_label?: string | null;
+  available_tokens?: number | null;
+}
+
+/** 201: the grant, and the account with its balance AFTER it. */
+export type AiGrantResult = AiAllocation & { user?: (AiAllocation['user'] & Partial<AiAccount>) | null };
+
 export interface AiGrantBody {
   user_id: number;
   tokens: number;
@@ -179,6 +199,14 @@ export class AiInsightsService {
     return this.api.get<AiModule[]>(`${BASE}/modules`);
   }
 
+  /**
+   * Phone (any shape, 6+ digits), name, exact email or account number. At
+   * most 10 rows; `search` is required (1–100 characters).
+   */
+  accounts(search: string): Observable<AiAccount[]> {
+    return this.api.get<AiAccount[]>(`${BASE}/accounts`, { search });
+  }
+
   allocations(query: AiAllocationQuery = {}): Observable<PagedResult<AiAllocation>> {
     return this.api.getPaged<AiAllocation>(`${BASE}/allocations`, query);
   }
@@ -190,8 +218,8 @@ export class AiInsightsService {
    * `ends_at` empty means it never expires, so the key is left out rather than
    * sent as null.
    */
-  createAllocation(body: AiGrantBody): Observable<AiAllocation> {
-    return this.api.post<AiAllocation>(`${BASE}/allocations`, {
+  createAllocation(body: AiGrantBody): Observable<AiGrantResult> {
+    return this.api.post<AiGrantResult>(`${BASE}/allocations`, {
       user_id: body.user_id,
       tokens: body.tokens,
       ...(body.ends_at ? { ends_at: body.ends_at } : {}),
