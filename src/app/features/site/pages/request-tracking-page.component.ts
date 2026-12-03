@@ -12,6 +12,9 @@ import { SeoHeadService } from '../services/seo-head.service';
 import { WebsiteAccountService } from '../services/website-account.service';
 import { str } from '../site-utils';
 
+/** The token for a reference, kept for this tab once it leaves the URL. */
+const TOKEN_KEY = 'hayai_req_token:';
+
 /**
  * A website request, followed without the app:
  * `/{locale}/requests/{reference}?token=…` (brief 2026-11-26, A9). The backend
@@ -130,8 +133,35 @@ export class RequestTrackingPageComponent {
     return d.toLocaleString(this.state.locale() === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
   }
 
+  /**
+   * The token is a credential: out of the address bar as soon as it is read.
+   * Otherwise it is in every later page's referrer (same origin keeps the full
+   * URL), and from there in GA4, Clarity and Meta. Kept for this tab so a
+   * reload still works; the router's own state is left as it is, so this
+   * does not trigger a second look-up.
+   */
+  private hideToken(reference: string, token: string): void {
+    try {
+      sessionStorage.setItem(TOKEN_KEY + reference, token);
+    } catch {}
+    try {
+      const url = new URL(location.href);
+      url.searchParams.delete('token');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    } catch {}
+  }
+
+  private sessionToken(reference: string): string | null {
+    try {
+      return sessionStorage.getItem(TOKEN_KEY + reference);
+    } catch {
+      return null;
+    }
+  }
+
   private load(reference: string, fromUrl: string): void {
-    const token = fromUrl || this.account.requestToken(reference) || '';
+    if (fromUrl) this.hideToken(reference, fromUrl);
+    const token = fromUrl || this.sessionToken(reference) || this.account.requestToken(reference) || '';
     this.data.set(null);
     this.error.set(null);
     if (!reference || !token) {

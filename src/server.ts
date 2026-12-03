@@ -26,6 +26,9 @@
  *                       notifications for admins. Unset: the dashboard does
  *                       not offer them. Public by design, not a secret
  *   HSTS_INCLUDE_SUBDOMAINS  `1` extends HSTS to every subdomain
+ *   META_PIXEL_ID       the Meta (Facebook) pixel id. Unset: no pixel. It only
+ *                       loads after CONSENT_COOKIE grants advertising, so it
+ *                       also stays off while CONSENT_COOKIE is unset
  */
 import {
   AngularNodeAppEngine,
@@ -177,6 +180,15 @@ const CONSENT_GRANTED = process.env['CONSENT_GRANTED_PATTERN'] || 'granted';
 const FT_SESSION_COOKIE = 'hayai_ft_s';
 const FT_COOKIE = 'hayai_ft';
 const FT_MAX_AGE = 90 * 864e5;
+/**
+ * The LAST campaign visit — the one a lead is credited to (growth decision,
+ * 2026-12-03). Same lifetime and consent rules as the first touch, but a new
+ * campaign landing replaces it whole: every utm_* and click id, the landing
+ * page and the referrer. A visit without campaign parameters leaves it alone
+ * ("last non-direct click", as GA4 and Meta count it).
+ */
+const LC_SESSION_COOKIE = 'hayai_lc_s';
+const LC_COOKIE = 'hayai_lc';
 
 function readCookies(header: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
@@ -245,8 +257,41 @@ app.use((req, res, next) => {
     res.clearCookie(FT_SESSION_COOKIE);
   }
 
+  const allowed = consentAllows(cookies);
+  let lc: Record<string, unknown> | null = null;
+  try {
+    const raw = cookies[LC_SESSION_COOKIE] || cookies[LC_COOKIE];
+    lc = raw ? JSON.parse(raw) : null;
+  } catch {
+    lc = null;
+  }
+  if (Object.keys(fresh).length) {
+    // Whole set, never merged with the previous visit: a key this URL lacks is
+    // simply absent, so a Meta click cannot inherit a Google gclid.
+    lc = {
+      ...fresh,
+      landing: req.originalUrl.slice(0, 500),
+      referrer: (req.get('referer') || '').slice(0, 500) || null,
+      ts: Date.now()
+    };
+  }
+  if (lc) {
+    const value = JSON.stringify(lc);
+    const stored = allowed ? cookies[LC_COOKIE] : cookies[LC_SESSION_COOKIE];
+    if (allowed) {
+      if (stored !== value) res.cookie(LC_COOKIE, value, { maxAge: FT_MAX_AGE, httpOnly: true, secure: req.secure, sameSite: 'lax' });
+      if (cookies[LC_SESSION_COOKIE]) res.clearCookie(LC_SESSION_COOKIE);
+    } else {
+      // No consent: nothing durable. A 90-day copy from before a withdrawal
+      // goes too.
+      if (stored !== value) res.cookie(LC_SESSION_COOKIE, value, { httpOnly: true, secure: req.secure, sameSite: 'lax' });
+      if (cookies[LC_COOKIE]) res.clearCookie(LC_COOKIE);
+    }
+  }
+
   // Read by the page metadata block as ft_source / ft_medium / ft_campaign.
   res.locals['ft'] = ft;
+  res.locals['lc'] = lc;
   next();
 });
 
@@ -735,7 +780,7 @@ function trackingHead(res: Response, html: string, status: number): string {
 
   const metadata = `<script>dataLayer.push(${inlineJson(pageMetadata(res, html, status))});</script>`;
 
-  if (!GTM_ID) return consent + metadata;
+  if (!GTM_ID) return consent + metadata + metaPixelTag();
 
   // Custom JavaScript variables run arbitrary code inside every tag that
   // reads them; the container may not have any.
@@ -761,7 +806,30 @@ function trackingHead(res: Response, html: string, status: number): string {
     `f.parentNode.insertBefore(j,f);` +
     `})(window,document,'script','dataLayer','${GTM_ID}');</script>`;
 
-  return consent + metadata + blocklist + loader;
+  return consent + metadata + blocklist + loader + metaPixelTag();
+}
+
+/**
+ * The Meta pixel's settings, for MetaPixelService. Not a loader: the app
+ * loads `fbevents.js` itself, and only once the consent cookie named here
+ * grants advertising. Public pages only — this function is never called for
+ * the dashboard. No id, or no consent cookie to read: no tag, so no pixel.
+ */
+const META_PIXEL_ID = (process.env['META_PIXEL_ID'] || '').trim();
+const META_PIXEL_OK = /^\d{5,20}$/.test(META_PIXEL_ID);
+if (META_PIXEL_ID && !META_PIXEL_OK) {
+  console.error('META_PIXEL_ID is not a numeric pixel id; the Meta pixel stays off.');
+}
+if (META_PIXEL_OK && !CONSENT_COOKIE) {
+  console.error('META_PIXEL_ID is set but CONSENT_COOKIE is not; the Meta pixel stays off until consent can be read.');
+}
+function metaPixelTag(): string {
+  if (!META_PIXEL_OK || !CONSENT_COOKIE) return '';
+  const attr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return (
+    `<meta name="hayai-meta-pixel" content="${META_PIXEL_ID}"` +
+    ` data-consent-cookie="${attr(CONSENT_COOKIE)}" data-consent-pattern="${attr(CONSENT_GRANTED)}">`
+  );
 }
 
 /**
@@ -779,8 +847,12 @@ function trackingHead(res: Response, html: string, status: number): string {
  */
 function firstTouchIsland(res: Response): string {
   const ft = res.locals['ft'] as Record<string, unknown> | null;
-  if (!ft) return '';
-  return `<script type="application/json" id="hayai-ft">${inlineJson(ft)}</script>`;
+  const lc = res.locals['lc'] as Record<string, unknown> | null;
+  return (
+    (ft ? `<script type="application/json" id="hayai-ft">${inlineJson(ft)}</script>` : '') +
+    // The last campaign visit, which is what a lead's attribution carries.
+    (lc ? `<script type="application/json" id="hayai-lc">${inlineJson(lc)}</script>` : '')
+  );
 }
 
 function trackingBody(res: Response): string {
@@ -961,6 +1033,10 @@ function contentSecurityPolicy(nonce: string): string {
   // The chosen CMP. Its banner has to load before anything it gates, so a
   // policy that blocked it would leave the whole site measuring nothing.
   const cookieyes = 'https://cdn-cookieyes.com https://*.cookieyes.com';
+  // The Meta pixel: fbevents.js and its config from connect.facebook.net,
+  // events to www.facebook.com/tr. Loaded by the app after consent, never on
+  // the dashboard (whose policy does not list it).
+  const meta = 'https://connect.facebook.net';
   return [
     `default-src 'self'`,
     `base-uri 'self'`,
@@ -969,7 +1045,7 @@ function contentSecurityPolicy(nonce: string): string {
     `form-action 'self'`,
     `script-src 'self' 'nonce-${nonce}' ${google} https://www.google-analytics.com ` +
       `https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.google.com ` +
-      `https://*.clarity.ms ${cookieyes}`,
+      `https://*.clarity.ms ${cookieyes} ${meta}`,
     // Nothing legitimately uses an inline handler any more — the one that
     // did is now a nonced script. Saying so explicitly means an injected
     // `onclick` has nowhere to land.
@@ -998,7 +1074,8 @@ function contentSecurityPolicy(nonce: string): string {
       `https://*.clarity.ms ${cookieyes}`,
     `connect-src 'self' ${API_ORIGIN} https://*.google-analytics.com https://*.analytics.google.com ` +
       `https://*.googletagmanager.com https://*.g.doubleclick.net https://www.google.com ` +
-      `https://www.google.com.eg https://pagead2.googlesyndication.com https://*.clarity.ms ${cookieyes}`,
+      `https://www.google.com.eg https://pagead2.googlesyndication.com https://*.clarity.ms ${cookieyes} ` +
+      `${meta} https://www.facebook.com`,
     // The video block: a self-hosted file comes from the API origin (media-src
     // would otherwise fall back to default-src 'self' and refuse it), and a
     // YouTube / Vimeo player is an iframe from these two hosts only.

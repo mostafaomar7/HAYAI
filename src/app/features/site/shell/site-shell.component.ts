@@ -18,6 +18,7 @@ import { filter } from 'rxjs';
 import { SiteStateService } from '../services/site-state.service';
 import { SiteAnalyticsService } from '../services/site-analytics.service';
 import { TagLayerService } from '../services/tag-layer.service';
+import { MetaPixelService } from '../services/meta-pixel.service';
 import { WhatsappRefService } from '../services/whatsapp-ref.service';
 import { StoreLinksService } from '../services/store-links.service';
 import { SeoHeadService } from '../services/seo-head.service';
@@ -81,6 +82,7 @@ export class SiteShellComponent implements OnDestroy {
   protected state = inject(SiteStateService);
   private analytics = inject(SiteAnalyticsService);
   private tags = inject(TagLayerService);
+  private pixel = inject(MetaPixelService);
   private seo = inject(SeoHeadService);
   private router = inject(Router);
   private document = inject(DOCUMENT);
@@ -304,6 +306,8 @@ export class SiteShellComponent implements OnDestroy {
       // Not on the first path: the server already pushed that one, before the
       // container loaded. Pushing it again would count the landing twice.
       if (this.lastPath !== null) this.tags.virtualPageView(path);
+      // Once per URL; the first one waits for consent inside the service.
+      this.pixel.pageView();
       this.analytics.track('page_view', { referrer: this.lastPath === null ? this.document.referrer || null : null });
     }
     this.lastPath = path;

@@ -18,6 +18,7 @@ import { SiteStateService } from '../services/site-state.service';
 import { SiteApiService } from '../services/site-api.service';
 import { SiteAnalyticsService } from '../services/site-analytics.service';
 import { TagLayerService } from '../services/tag-layer.service';
+import { MetaPixelService } from '../services/meta-pixel.service';
 import { WebsiteAccountService } from '../services/website-account.service';
 import { OtpStepComponent, latinDigits } from './otp-step.component';
 import { RequestConfirmationComponent } from './request-confirmation.component';
@@ -316,6 +317,7 @@ export class SiteFormComponent {
   private api = inject(SiteApiService);
   private analytics = inject(SiteAnalyticsService);
   private tags = inject(TagLayerService);
+  private pixel = inject(MetaPixelService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private formEl = viewChild<ElementRef<HTMLFormElement>>('formEl');
 
@@ -647,6 +649,9 @@ export class SiteFormComponent {
 
   /** after_submit: the request is now in the account and trackable. */
   protected afterVerified(res: Dict): void {
+    const linked = res?.['linked_request'];
+    const ref = typeof linked === 'string' ? linked : str((linked as Dict | null)?.['reference']) || this.verifyAfter()?.request.reference;
+    this.pixel.lead(this.form()?.key, ref);
     this.verifyAfter.set(null);
     this.accountReady.set(true);
     const acc = (res?.['account'] ?? {}) as Dict;
@@ -716,6 +721,11 @@ export class SiteFormComponent {
         if (this.mode() === 'after_submit' && acc?.['verification_pending'] && phone && ref && this.tracking()?.token) {
           this.verifyAfter.set({ phone, name: this.otpName(), request: { reference: ref, token: this.tracking()!.token } });
         }
+        // Meta Lead: a confirmed request only. An after_submit request still
+        // waiting for its code fires in afterVerified() instead. A duplicate
+        // replay fires too: the service stops repeats per reference, and a
+        // retry after a lost first answer would otherwise never count.
+        if (!acc?.['verification_pending']) this.pixel.lead(f.key, ref);
         this.stage.set('form');
         this.done.set(true);
         this.tags.lead(d as Dict, this.form()?.key ?? null);

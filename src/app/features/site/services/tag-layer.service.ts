@@ -30,6 +30,15 @@ export class TagLayerService {
   }
 
   /**
+   * A plain named event for the container, with nothing measured added —
+   * `hayai_lead_success`, `hayai_sms_code_requested` (growth brief
+   * 2026-12-02). Never sent to Meta; GTM decides what reads them.
+   */
+  event(name: string, data: Dict = {}): void {
+    this.push({ event: name, ...data });
+  }
+
+  /**
    * The page classification, as it is at this moment.
    *
    * The server renders this once, before any tag loads. After hydration the

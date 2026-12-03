@@ -20,6 +20,7 @@ import { SiteStateService } from '../services/site-state.service';
 import { SiteStringKey } from '../i18n/site-strings';
 import { SiteApiService } from '../services/site-api.service';
 import { SiteAnalyticsService } from '../services/site-analytics.service';
+import { TagLayerService } from '../services/tag-layer.service';
 import { PolicyVersions, WebsiteAccountService } from '../services/website-account.service';
 
 type Problem = '' | 'daily' | 'blocked' | 'partner';
@@ -165,6 +166,7 @@ export class OtpStepComponent {
   protected state = inject(SiteStateService);
   private api = inject(SiteApiService);
   private analytics = inject(SiteAnalyticsService);
+  private tags = inject(TagLayerService);
   private account = inject(WebsiteAccountService);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private codeEl = viewChild<ElementRef<HTMLInputElement>>('codeEl');
@@ -210,6 +212,8 @@ export class OtpStepComponent {
     this.api.sendCode(this.otpEndpoint(), { phone: latinDigits(this.phone()), ...this.base() }).subscribe({
       next: d => {
         this.sending.set(false);
+        // For GTM only, never Meta (growth brief 2026-12-02).
+        this.tags.event('hayai_sms_code_requested', { form_key: this.formKey() });
         this.masked.set((d['phone_masked'] as string) || this.phone());
         this.expires.set(Number(d['expires_in_minutes']) || null);
         this.countdown(Number(d['resend_available_in']) || 60);

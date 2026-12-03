@@ -7,6 +7,8 @@ import { uuid } from '../site-utils';
 
 const SESSION_KEY = 'hayai_site_session';
 const ATTR_KEY = 'hayai_site_attribution';
+/** The last campaign visit seen by this tab's app (an in-app link with utm_*). */
+const LC_KEY = 'hayai_site_last_campaign';
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as const;
 /** Kept out of UTM_KEYS: these never come from storage, only from the server. */
 const CLICK_ID_KEYS = ['gclid', 'gbraid', 'wbraid', 'fbclid', 'ttclid'] as const;
@@ -32,6 +34,7 @@ export class SiteAnalyticsService {
   private listening = false;
   private memorySession: string | null = null;
   private serverFt: Dict | undefined;
+  private serverLc: Dict | undefined;
 
   /** Session id shared by events and form/purchase attribution. */
   sessionId(): string {
@@ -69,6 +72,17 @@ export class SiteAnalyticsService {
         changed = true;
       }
       if (changed) sessionStorage.setItem(ATTR_KEY, JSON.stringify(stored));
+      // A campaign visit, as the server records it on a full page load; this
+      // covers one reached by an in-app link. The whole set, never merged.
+      if ([...UTM_KEYS, ...CLICK_ID_KEYS].some(k => params.get(k))) {
+        const lc: Dict = { landing: location.pathname + location.search, referrer: this.document.referrer || null, ts: Date.now() };
+        [...UTM_KEYS, ...CLICK_ID_KEYS].forEach(k => {
+          const v = params.get(k);
+          if (v) lc[k] = v.slice(0, 200);
+        });
+        const prev: Dict | null = JSON.parse(sessionStorage.getItem(LC_KEY) || 'null');
+        if (prev?.['landing'] !== lc['landing']) sessionStorage.setItem(LC_KEY, JSON.stringify(lc));
+      }
     } catch {
       /* storage blocked: attribution is best-effort */
     }
@@ -98,19 +112,41 @@ export class SiteAnalyticsService {
     return this.serverFt;
   }
 
+  /** The server's last campaign visit (`#hayai-lc`), read once like the first touch. */
+  private serverLastCampaign(): Dict {
+    if (this.serverLc !== undefined) return this.serverLc;
+    this.serverLc = {};
+    try {
+      const raw = this.document.getElementById('hayai-lc')?.textContent;
+      if (raw) this.serverLc = JSON.parse(raw) as Dict;
+    } catch {}
+    return this.serverLc;
+  }
+
   /**
-   * The visit's campaign, for the app store links. The server's first touch
-   * wins, then the session's copy; the three keys travel as one set, never
-   * mixed from both.
+   * The last campaign visit — what a lead is credited to (growth decision,
+   * 2026-12-03). The newer of the server's record (full page loads, kept 90
+   * days with consent) and this tab's (in-app links). Null when the browser
+   * never arrived from a campaign.
+   */
+  private lastCampaign(): Dict | null {
+    let tab: Dict | null = null;
+    try {
+      tab = JSON.parse(sessionStorage.getItem(LC_KEY) || 'null');
+    } catch {}
+    const server = this.serverLastCampaign();
+    const has = (d: Dict | null) => !!d && [...UTM_KEYS, ...CLICK_ID_KEYS].some(k => d[k]);
+    if (has(server) && has(tab)) return Number(tab!['ts']) > Number(server['ts']) ? tab : server;
+    return has(server) ? server : has(tab) ? tab : null;
+  }
+
+  /**
+   * The visit's campaign, for the app store links: the last campaign visit,
+   * the three keys as one set.
    */
   campaign(): { utm_source?: string; utm_medium?: string; utm_campaign?: string } {
     if (!this.isBrowser) return {};
-    let stored: Dict = {};
-    try {
-      stored = JSON.parse(sessionStorage.getItem(ATTR_KEY) || 'null') ?? {};
-    } catch {}
-    const ft = this.firstTouch();
-    const from = ft['utm_source'] ? ft : stored['utm_source'] ? stored : {};
+    const from = this.lastCampaign() ?? {};
     const out: { utm_source?: string; utm_medium?: string; utm_campaign?: string } = {};
     for (const k of ['utm_source', 'utm_medium', 'utm_campaign'] as const) {
       const v = from[k];
@@ -128,15 +164,21 @@ export class SiteAnalyticsService {
     } catch {}
     const ft = this.firstTouch();
     const out: Dict = { session_id: this.sessionId() };
-    UTM_KEYS.forEach(k => stored[k] && (out[k] = stored[k]));
-    // The server's capture is the first touch of the visit and wins over the
-    // session's latest-campaign copy: a patient who arrives from an ad and
-    // returns through a newsletter is still that ad's patient.
-    UTM_KEYS.forEach(k => ft[k] && (out[k] = ft[k]));
-    CLICK_ID_KEYS.forEach(k => ft[k] && (out[k] = ft[k]));
+    // The last campaign visit gets the credit, all of it from that one visit:
+    // its utm_*, its click ids, its landing page and referrer. A key it lacks
+    // stays empty rather than being filled from another visit, so one lead can
+    // never mix two ads. No campaign ever: this session's landing and referrer.
+    const lc = this.lastCampaign();
+    if (lc) {
+      [...UTM_KEYS, ...CLICK_ID_KEYS].forEach(k => lc[k] && (out[k] = lc[k]));
+      out['landing_page'] = lc['landing'] ?? stored['landing_page'] ?? location.pathname + location.search;
+      if (lc['referrer']) out['referrer'] = lc['referrer'];
+    } else {
+      out['landing_page'] = stored['landing_page'] ?? location.pathname + location.search;
+      if (stored['referrer']) out['referrer'] = stored['referrer'];
+    }
+    // "First time we saw this browser" — still the first touch.
     if (ft['ts']) out['first_seen_at'] = ft['ts'];
-    out['landing_page'] = ft['landing'] ?? stored['landing_page'] ?? location.pathname + location.search;
-    if (stored['referrer']) out['referrer'] = stored['referrer'];
     const pageId = this.state.page()?.id;
     if (pageId) out['page_id'] = pageId;
     for (const [k, v] of Object.entries(extra)) if (v !== null && v !== undefined && v !== '') out[k] = v;
