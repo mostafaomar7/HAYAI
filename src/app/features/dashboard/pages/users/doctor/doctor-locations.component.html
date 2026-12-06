@@ -1,0 +1,107 @@
+<div class="loc-backdrop" (click)="close()">
+  <div class="loc-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <div class="loc-head">
+      <div>
+        <h3>{{ 'map_pin.locations_title' | t }}</h3>
+        @if (doctorName()) { <p class="loc-sub">{{ doctorName() }}</p> }
+      </div>
+      <button type="button" class="loc-close" [attr.aria-label]="'common.close' | t" (click)="close()">×</button>
+    </div>
+
+    <div class="loc-body">
+      @if (loading() && !data()) {
+        <p class="loc-muted">{{ 'common.loading' | t }}</p>
+      } @else if (error()) {
+        <div class="loc-error">{{ error()! | t }}</div>
+      } @else if (data(); as d) {
+        @if (d.doctor.pin_editable) {
+          <h4 class="loc-section">{{ 'map_pin.doctor_pin' | t }}</h4>
+          <div class="loc-row">
+            <div class="loc-info">
+              <div class="loc-name">
+                {{ 'map_pin.doctor_clinic' | t }}
+                @if (!d.doctor.has_pin) { <span class="pin-missing">{{ 'map_pin.no_pin' | t }}</span> }
+              </div>
+              <div class="loc-address">{{ d.doctor.location_text || ('map_pin.no_address' | t) }}</div>
+              @if (d.doctor.has_pin) { <span class="loc-coords" dir="ltr">{{ d.doctor.latitude }}, {{ d.doctor.longitude }}</span> }
+              @if (d.doctor.google_maps_url) {
+                  <a class="loc-link" [href]="d.doctor.google_maps_url" target="_blank" rel="noopener noreferrer">{{ d.doctor.google_place_name || ('map_pin.google_place' | t) }} ↗</a>
+                } @else if (d.doctor.google_place_status === 'pending') {
+                  <span class="loc-meta">{{ 'map_pin.google_pending' | t }}</span>
+                }
+            </div>
+            <button type="button" class="loc-btn" (click)="editDoctor()">
+              {{ (d.doctor.has_pin ? 'map_pin.edit' : 'map_pin.set') | t }}
+            </button>
+          </div>
+        } @else {
+          <div class="loc-info-box">{{ 'map_pin.clinic_doctor_info' | t }}</div>
+          <h4 class="loc-section">{{ 'map_pin.branches' | t }}</h4>
+          @for (b of d.branches; track b.branch_id) {
+            <div class="loc-row">
+              <div class="loc-info">
+                <div class="loc-name">
+                  {{ b.branch_name || ('map_pin.branch' | t) }}
+                  @if (b.is_primary) { <span class="pin-primary">{{ 'map_pin.primary' | t }}</span> }
+                  @if (!b.has_pin) { <span class="pin-missing">{{ 'map_pin.no_pin' | t }}</span> }
+                </div>
+                <div class="loc-address">{{ b.address || ('map_pin.no_address' | t) }}</div>
+                @if (b.has_pin) { <span class="loc-coords" dir="ltr">{{ b.latitude }}, {{ b.longitude }}</span> }
+                @if (b.google_place_name) { <span class="loc-meta">{{ b.google_place_name }}</span> }
+              </div>
+              @if (d.doctor.clinic_id) {
+                <button type="button" class="loc-btn" (click)="editBranch(b.branch_id)">
+                  {{ (b.has_pin ? 'map_pin.edit' : 'map_pin.set') | t }}
+                </button>
+              }
+            </div>
+          } @empty {
+            <p class="loc-muted">{{ 'map_pin.no_branches' | t }}</p>
+          }
+        }
+
+        @if (d.places.length) {
+          <h4 class="loc-section">{{ 'map_pin.places' | t }}</h4>
+          @for (p of d.places; track p.id) {
+            <div class="loc-row">
+              <div class="loc-info">
+                <div class="loc-name">
+                  {{ p.name || ('map_pin.place' | t) }}
+                  @if (!p.has_pin) { <span class="pin-missing">{{ 'map_pin.no_pin' | t }}</span> }
+                </div>
+                <div class="loc-address">{{ p.address || ('map_pin.no_address' | t) }}</div>
+                @if (p.has_pin) { <span class="loc-coords" dir="ltr">{{ p.latitude }}, {{ p.longitude }}</span> }
+                @if (p.google_maps_url) {
+                  <a class="loc-link" [href]="p.google_maps_url" target="_blank" rel="noopener noreferrer">{{ p.google_place_name || ('map_pin.google_place' | t) }} ↗</a>
+                } @else if (p.google_place_status === 'pending') {
+                  <span class="loc-meta">{{ 'map_pin.google_pending' | t }}</span>
+                }
+              </div>
+              <button type="button" class="loc-btn" (click)="editPlace(p.id)">
+                {{ (p.has_pin ? 'map_pin.edit' : 'map_pin.set') | t }}
+              </button>
+            </div>
+          }
+        }
+      }
+    </div>
+
+    <div class="loc-foot">
+      <button type="button" class="loc-btn-ghost" (click)="close()">{{ 'common.close' | t }}</button>
+    </div>
+  </div>
+</div>
+
+@if (editing(); as e) {
+  <app-map-picker
+    [title]="e.title"
+    [address]="e.address"
+    [latitude]="e.latitude"
+    [longitude]="e.longitude"
+    [area]="e.area"
+    [note]="e.note"
+    [save]="e.save"
+    [pasteValue]="e.pasteValue"
+    (saved)="saved()"
+    (closed)="editing.set(null)" />
+}

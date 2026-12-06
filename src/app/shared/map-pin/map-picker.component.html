@@ -1,0 +1,78 @@
+<div class="mp-backdrop" (click)="close()">
+  <div class="mp-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <div class="mp-head">
+      <div>
+        <h3>{{ title() }}</h3>
+        @if (address()) { <p class="mp-address">{{ address() }}</p> }
+      </div>
+      <button type="button" class="mp-close" [attr.aria-label]="'common.close' | t" (click)="close()">×</button>
+    </div>
+
+    <div class="mp-body">
+      @if (error()) { <div class="mp-error">{{ error()! | t }}</div> }
+
+      @if (hasKey) {
+        <form class="mp-search" (submit)="$event.preventDefault(); runSearch()">
+          <input type="search" name="search" [(ngModel)]="search" [placeholder]="'map_pin.search_placeholder' | t"
+                 [disabled]="mapState() !== 'ready'">
+          <button type="submit" class="mp-btn-ghost" [disabled]="mapState() !== 'ready' || !search.trim()">{{ 'common.search' | t }}</button>
+        </form>
+        @if (notFound()) { <small class="mp-warn">{{ 'map_pin.not_found_address' | t }}</small> }
+      }
+
+      @if (mapState() !== 'off') {
+        <div class="mp-map-wrap">
+          <div #map class="mp-map"></div>
+          @if (mapState() === 'ready') {
+            <!-- The pin is fixed; the map moves under it. -->
+            <svg class="mp-pin" width="36" height="48" viewBox="0 0 24 32" aria-hidden="true">
+              <path d="M12 0C5.4 0 0 5.3 0 11.9 0 20.8 12 32 12 32s12-11.2 12-20.1C24 5.3 18.6 0 12 0z" fill="#DC2626"/>
+              <circle cx="12" cy="12" r="4.5" fill="#fff"/>
+            </svg>
+          } @else {
+            <div class="mp-map-loading">{{ 'common.loading' | t }}</div>
+          }
+        </div>
+        @if (mapState() === 'ready') { <small class="mp-hint">{{ 'map_pin.drag_hint' | t }}</small> }
+      } @else {
+        <p class="mp-off">{{ (hasKey ? 'map_pin.map_failed' : 'map_pin.map_off') | t }}</p>
+      }
+
+      @if (approximate()) { <div class="mp-warn-box">{{ 'map_pin.approximate' | t }}</div> }
+
+      <div class="mp-fields">
+        <div class="mp-field">
+          <label for="mp-lat">{{ 'map_pin.latitude' | t }}</label>
+          <input id="mp-lat" type="text" inputmode="decimal" dir="ltr" name="lat" [(ngModel)]="lat"
+                 (change)="fieldsChanged()" [class.invalid]="fieldErrors().latitude" placeholder="30.0890979">
+          @if (fieldErrors().latitude) { <small class="mp-field-error">{{ fieldErrors().latitude! | t }}</small> }
+        </div>
+        <div class="mp-field">
+          <label for="mp-lng">{{ 'map_pin.longitude' | t }}</label>
+          <input id="mp-lng" type="text" inputmode="decimal" dir="ltr" name="lng" [(ngModel)]="lng"
+                 (change)="fieldsChanged()" [class.invalid]="fieldErrors().longitude" placeholder="31.3104001">
+          @if (fieldErrors().longitude) { <small class="mp-field-error">{{ fieldErrors().longitude! | t }}</small> }
+        </div>
+      </div>
+
+      <form class="mp-paste" (submit)="$event.preventDefault(); applyPaste()">
+        <label for="mp-paste">{{ 'map_pin.paste_label' | t }}</label>
+        <div class="mp-paste-row">
+          <input id="mp-paste" type="text" dir="ltr" name="paste" [(ngModel)]="paste"
+                 placeholder="https://www.google.com/maps/…/@30.0890979,31.3104001,17z">
+          <button type="submit" class="mp-btn-ghost" [disabled]="!paste.trim()">{{ 'map_pin.paste_apply' | t }}</button>
+        </div>
+        @if (pasteError()) { <small class="mp-field-error">{{ 'map_pin.paste_failed' | t }}</small> }
+      </form>
+
+      @if (note()) { <p class="mp-note">{{ note()! | t }}</p> }
+    </div>
+
+    <div class="mp-foot">
+      <button type="button" class="mp-btn-ghost" (click)="close()">{{ 'common.cancel' | t }}</button>
+      <button type="button" class="mp-btn-primary" *appCanManage="area()" [disabled]="saving() || !pin()" (click)="confirm()">
+        {{ (saving() ? 'common.saving' : 'map_pin.save') | t }}
+      </button>
+    </div>
+  </div>
+</div>

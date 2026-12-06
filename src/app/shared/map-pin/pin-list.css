@@ -1,0 +1,60 @@
+/*
+ * The two pin lists (a doctor's locations, a clinic's branches) share this
+ * dialog. Imported by both components' styleUrl.
+ */
+.loc-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, .45);
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 40px 16px; overflow-y: auto; z-index: 1000;
+}
+.loc-modal {
+  background: #fff; border-radius: 12px; width: 100%; max-width: 640px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, .2);
+}
+.loc-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 18px 24px; border-bottom: 1px solid #F1F5F9;
+}
+.loc-head h3 { margin: 0; font-size: 16px; font-weight: 700; color: #111827; }
+.loc-sub { margin: 4px 0 0; font-size: 13px; color: #6B7280; }
+.loc-close { background: none; border: none; font-size: 22px; line-height: 1; color: #6B7280; cursor: pointer; }
+.loc-body { padding: 8px 24px 20px; }
+.loc-foot { display: flex; justify-content: flex-end; padding: 14px 24px; border-top: 1px solid #F1F5F9; }
+
+.loc-section { margin: 16px 0 8px; font-size: 13px; font-weight: 600; color: #475467; text-transform: none; }
+.loc-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border: 1px solid #EAECF0; border-radius: 10px; margin-bottom: 8px;
+}
+.loc-info { min-width: 0; }
+.loc-name { font-size: 14px; font-weight: 600; color: #111827; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.loc-address { font-size: 13px; color: #6B7280; margin-top: 2px; overflow-wrap: anywhere; }
+.loc-meta { font-size: 12px; color: #6B7280; margin-top: 2px; }
+.loc-coords { display: block; font-size: 12px; color: #475467; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.loc-link { display: inline-block; margin-top: 4px; font-size: 12px; color: #2563EB; text-decoration: none; }
+.loc-link:hover { text-decoration: underline; }
+.loc-muted { color: #6B7280; font-size: 14px; margin: 16px 0; }
+.loc-error {
+  background: #FEF3F2; border: 1px solid #FECDCA; color: #B42318;
+  border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 16px;
+}
+.loc-info-box {
+  background: #EFF8FF; border: 1px solid #B2DDFF; color: #175CD3;
+  border-radius: 8px; padding: 10px 12px; font-size: 13px; margin: 16px 0 12px;
+}
+
+.pin-missing, .pin-primary {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.pin-missing { background: #FEF3F2; color: #B42318; border: 1px solid #FECDCA; }
+.pin-primary { background: #EFF8FF; color: #175CD3; border: 1px solid #B2DDFF; }
+
+.loc-btn {
+  flex-shrink: 0; background: #fff; border: 1px solid #2563EB; color: #2563EB;
+  padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.loc-btn:hover { background: #EFF6FF; }
+.loc-btn-ghost {
+  background: #fff; border: 1px solid #D0D5DD; color: #374151;
+  padding: 9px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer;
+}

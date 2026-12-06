@@ -7,11 +7,12 @@ import { LookupItem, LookupsService } from '../../../../../core/services/lookups
 import { TPipe } from '../../../../../core/i18n/t.pipe';
 import { CanManageDirective } from '../../../../../shared/directives/can-manage.directive';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
+import { DoctorLocationsComponent } from './doctor-locations.component';
 
 @Component({
   selector: 'app-doctor',
   standalone: true,
-  imports: [CommonModule, CanManageDirective, FormsModule, TPipe, PaginationComponent],
+  imports: [CommonModule, CanManageDirective, FormsModule, TPipe, PaginationComponent, DoctorLocationsComponent],
   templateUrl: './doctor.html',
   styleUrl: './doctor.css'
 })
@@ -22,6 +23,18 @@ export class Doctor extends UserListBase<DoctorItem> {
   roles = signal<LookupItem[]>([]);
   specialties = signal<LookupItem[]>([]);
   subspecialties = signal<LookupItem[]>([]);
+
+  /** '' all, '0' without a map pin, '1' with one. */
+  pinFilter = signal<'' | '0' | '1'>('');
+
+  protected override extraQuery(): Record<string, unknown> {
+    return { has_pin: this.pinFilter() === '' ? undefined : Number(this.pinFilter()) };
+  }
+
+  override resetFilters() {
+    this.pinFilter.set('');
+    super.resetFilters();
+  }
 
   constructor() {
     super();
@@ -85,6 +98,15 @@ export class Doctor extends UserListBase<DoctorItem> {
           this.vError.set(err.error?.message ?? 'dialog.try_again');
         }
       });
+  }
+
+  /* ---- Map pins ---- */
+
+  locationsOf = signal<DoctorItem | null>(null);
+
+  openLocations(d: DoctorItem) {
+    this.openActionMenuId = null;
+    this.locationsOf.set(d);
   }
 
   onSpecialtyChange(value: string) {

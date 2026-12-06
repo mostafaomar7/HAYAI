@@ -29,6 +29,11 @@
  *   META_PIXEL_ID       the Meta (Facebook) pixel id. Unset: no pixel. It only
  *                       loads after CONSENT_COOKIE grants advertising, so it
  *                       also stays off while CONSENT_COOKIE is unset
+ *   GOOGLE_MAPS_BROWSER_KEY  a browser key for Maps JavaScript + Geocoding,
+ *                       restricted by HTTP referrer to this site. Turns on
+ *                       the dashboard's map picker (pins for doctors and
+ *                       clinic branches). Unset: admins type coordinates or
+ *                       paste a Google Maps link instead. Public by design
  */
 import {
   AngularNodeAppEngine,
@@ -78,6 +83,20 @@ const FIREBASE_WEB_CONFIG = (() => {
   console.error('FIREBASE_WEB_CONFIG is set but is not JSON with apiKey, messagingSenderId, appId and vapidKey; browser notifications stay off.');
   return '';
 })();
+
+/**
+ * The dashboard's map picker. Only the shape is checked: a key that is not a
+ * Google API key would load a map that only shows an error.
+ */
+const GOOGLE_MAPS_BROWSER_KEY = (() => {
+  const raw = (process.env['GOOGLE_MAPS_BROWSER_KEY'] || '').trim();
+  if (!raw) return '';
+  if (/^AIza[0-9A-Za-z_-]{30,}$/.test(raw)) return raw;
+  console.error('GOOGLE_MAPS_BROWSER_KEY is not a Google API key; the dashboard map picker stays off.');
+  return '';
+})();
+/** Where Maps JavaScript loads its code from and sends its requests to. */
+const GOOGLE_MAPS_ORIGINS = 'https://maps.googleapis.com https://maps.gstatic.com';
 
 const CSP_HEADER = process.env['CSP_REPORT_ONLY'] === '1'
   ? 'Content-Security-Policy-Report-Only'
@@ -916,7 +935,8 @@ function adminSecurityPolicy(nonce: string): string {
     `frame-ancestors 'none'`,
     `frame-src 'none'`,
     `form-action 'self'`,
-    `script-src 'self' 'nonce-${nonce}'`,
+    // The map picker's script is added only while a Maps key is configured.
+    `script-src 'self' 'nonce-${nonce}'${GOOGLE_MAPS_BROWSER_KEY ? ' ' + GOOGLE_MAPS_ORIGINS : ''}`,
     `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`,
     `font-src 'self' https://fonts.gstatic.com data:`,
     // Uploaded media is served from wherever the CMS points; an image is not
@@ -924,7 +944,8 @@ function adminSecurityPolicy(nonce: string): string {
     `img-src 'self' data: blob: https:`,
     // The two Firebase hosts are browser notifications for admins: getting
     // this browser's push token. Firebase itself is bundled, not loaded.
-    `connect-src 'self' ${API_ORIGIN} https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com`,
+    `connect-src 'self' ${API_ORIGIN} https://fcmregistrations.googleapis.com https://firebaseinstallations.googleapis.com` +
+      (GOOGLE_MAPS_BROWSER_KEY ? ' ' + GOOGLE_MAPS_ORIGINS : ''),
     `upgrade-insecure-requests`
   ].join('; ');
 }
@@ -1011,7 +1032,10 @@ function withAuthMode(html: string): string {
   const firebase = FIREBASE_WEB_CONFIG
     ? `<meta name="hayai-firebase" content="${FIREBASE_WEB_CONFIG.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">`
     : '';
-  const tag = `<meta name="hayai-auth-mode" content="${AUTH_MODE}">${firebase}`;
+  // The Maps key is checked against a strict pattern at startup, so it needs
+  // no escaping.
+  const maps = GOOGLE_MAPS_BROWSER_KEY ? `<meta name="hayai-google-maps-key" content="${GOOGLE_MAPS_BROWSER_KEY}">` : '';
+  const tag = `<meta name="hayai-auth-mode" content="${AUTH_MODE}">${firebase}${maps}`;
   return html.includes('</head>') ? html.replace('</head>', `${tag}</head>`) : tag + html;
 }
 

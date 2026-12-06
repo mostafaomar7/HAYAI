@@ -93,6 +93,16 @@
                   </div>
                 </div>
                 <div class="form-group">
+                  <label>{{ 'map_pin.filter_label' | t }}</label>
+                  <div class="custom-select">
+                    <select [value]="pinFilter()" (change)="pinFilter.set($any($event.target).value)">
+                      <option value="">{{ 'common.any' | t }}</option>
+                      <option value="0">{{ 'map_pin.filter_without' | t }}</option>
+                      <option value="1">{{ 'map_pin.filter_with' | t }}</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
                   <label>{{ 'users.account_status' | t }}</label>
                   <div class="custom-select">
                     <select [value]="accountStatusFilter()" (change)="accountStatusFilter.set($any($event.target).value)">
@@ -144,7 +154,13 @@
                     } @else {
                       <span class="avatar-initials" [style.background-color]="avatarColor(doctor.name)">{{ initials(doctor.name) }}</span>
                     }
-                    <span class="user-name">{{ doctor.name }}</span>
+                    <!-- The mark sits under the name, so it does not widen the column. -->
+                    <span class="name-stack">
+                      <span class="user-name">{{ doctor.name }}</span>
+                      @if (doctor.has_pin === false) {
+                        <span class="pin-missing" [title]="'map_pin.no_pin_hint' | t">{{ 'map_pin.no_pin' | t }}</span>
+                      }
+                    </span>
                   </div>
                 </td>
                 <td>
@@ -177,6 +193,7 @@
                         <button class="dropdown-item" *appCanManage (click)="blockProvider(doctor.id)">{{ 'users.actions.block_account' | t }}</button>
                       }
                       <button class="dropdown-item" *appCanManage (click)="openVerification(doctor)">{{ 'users.credentials.action' | t }}</button>
+                      <button class="dropdown-item" (click)="openLocations(doctor)">{{ 'map_pin.locations_action' | t }}</button>
                       <button class="dropdown-item" (click)="goToActivity(doctor)">{{ 'activity.title' | t }}</button>
                       <button class="dropdown-item" *appCanManage (click)="resetPassword(doctor)">{{ 'users.reset_password.action' | t }}</button>
                       <button class="dropdown-item" *appCanManage (click)="changePlan(doctor.id)">{{ 'users.actions.change_plan' | t }}</button>
@@ -238,4 +255,8 @@
       </div>
     </div>
   </div>
+}
+
+@if (locationsOf(); as d) {
+  <app-doctor-locations [doctorId]="d.id" [doctorName]="d.name" (changed)="load()" (closed)="locationsOf.set(null)" />
 }

@@ -82,6 +82,7 @@
                       } @else {
                         <button class="dropdown-item" *appCanManage (click)="blockProvider(c.id)">{{ 'users.actions.block_account' | t }}</button>
                       }
+                      <button class="dropdown-item" (click)="openBranches(c)">{{ 'map_pin.branches_action' | t }}</button>
                       <button class="dropdown-item" (click)="goToActivity(c)">{{ 'activity.title' | t }}</button>
                       <button class="dropdown-item" *appCanManage (click)="resetPassword(c)">{{ 'users.reset_password.action' | t }}</button>
                       <button class="dropdown-item" *appCanManage (click)="changePlan(c.id)">{{ 'users.actions.change_plan' | t }}</button>
@@ -104,3 +105,7 @@
     />
   </div>
 </div>
+
+@if (branchesOf(); as c) {
+  <app-clinic-branches [clinicId]="c.id" [clinicName]="c.name" (closed)="branchesOf.set(null)" />
+}

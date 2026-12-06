@@ -1,0 +1,64 @@
+<div class="loc-backdrop" (click)="close()">
+  <div class="loc-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <div class="loc-head">
+      <div>
+        <h3>{{ 'map_pin.branches_title' | t }}</h3>
+        @if (clinicName()) { <p class="loc-sub">{{ clinicName() }}</p> }
+      </div>
+      <button type="button" class="loc-close" [attr.aria-label]="'common.close' | t" (click)="close()">×</button>
+    </div>
+
+    <div class="loc-body">
+      @if (loading() && !rows().length) {
+        <p class="loc-muted">{{ 'common.loading' | t }}</p>
+      } @else if (error()) {
+        <div class="loc-error">{{ error()! | t }}</div>
+      } @else {
+        @if (missing()) {
+          <div class="loc-info-box">{{ 'map_pin.branches_missing' | t: { count: missing() } }}</div>
+        }
+        @for (b of branches(); track b.id) {
+          <div class="loc-row">
+            <div class="loc-info">
+              <div class="loc-name">
+                {{ title(b) }}
+                @if (b.is_primary) { <span class="pin-primary">{{ 'map_pin.primary' | t }}</span> }
+                @if (!b.has_pin) { <span class="pin-missing">{{ 'map_pin.no_pin' | t }}</span> }
+              </div>
+              <div class="loc-address">{{ address(b) || ('map_pin.no_address' | t) }}</div>
+              <div class="loc-meta">{{ 'map_pin.doctors_count' | t: { count: b.doctors_count ?? 0 } }}</div>
+              @if (b.has_pin) { <span class="loc-coords" dir="ltr">{{ b.latitude }}, {{ b.longitude }}</span> }
+              @if (b.google_maps_url) {
+                  <a class="loc-link" [href]="b.google_maps_url" target="_blank" rel="noopener noreferrer">{{ b.google_place_name || ('map_pin.google_place' | t) }} ↗</a>
+                } @else if (b.google_place_status === 'pending') {
+                  <span class="loc-meta">{{ 'map_pin.google_pending' | t }}</span>
+                }
+            </div>
+            <button type="button" class="loc-btn" (click)="editing.set(b)">
+              {{ (b.has_pin ? 'map_pin.edit' : 'map_pin.set') | t }}
+            </button>
+          </div>
+        } @empty {
+          <p class="loc-muted">{{ 'map_pin.no_branches' | t }}</p>
+        }
+      }
+    </div>
+
+    <div class="loc-foot">
+      <button type="button" class="loc-btn-ghost" (click)="close()">{{ 'common.close' | t }}</button>
+    </div>
+  </div>
+</div>
+
+@if (editing(); as b) {
+  <app-map-picker
+    [title]="title(b)"
+    [address]="address(b)"
+    [latitude]="b.latitude"
+    [longitude]="b.longitude"
+    area="hospitals"
+    [note]="b.doctors_count ? 'map_pin.branch_note' : null"
+    [save]="save"
+    (saved)="editing.set(null)"
+    (closed)="editing.set(null)" />
+}

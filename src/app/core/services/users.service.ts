@@ -105,6 +105,11 @@ export interface DoctorItem extends ProviderItem {
   credentials_verified_note_en?: string | null;
   credentials_verified_note_ar?: string | null;
   credentials_verified_at?: string | null;
+  /** Map pin (2026-12-04). The patient app opens Maps only at a pin. */
+  location_text?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  has_pin?: boolean;
 }
 
 export interface PasswordResetResult {
@@ -174,6 +179,8 @@ export interface UserListQuery {
   doctor_role_id?: number;
   specialty_id?: number;
   subspecialty_id?: number;
+  /** `0`: doctors the patient app cannot open in Maps yet. */
+  has_pin?: 0 | 1;
   // provider
   plan_id?: number;
   /** Tourists only: `'false'` is the verification queue. Anything else is a 422. */
