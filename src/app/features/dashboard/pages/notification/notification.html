@@ -2,6 +2,13 @@
 
   <div class="notification-card">
 
+    @if (editingId() !== null) {
+      <div class="edit-banner">
+        <span>{{ (editLoading() ? 'common.loading' : 'notif.schedule.editing') | t }}</span>
+        <a routerLink="/dashboard/notification/history" [queryParams]="{ status: 'scheduled' }">{{ 'notif.schedule.back_to_scheduled' | t }}</a>
+      </div>
+    }
+
     <div class="form-group">
       <label>{{ 'notif.send.title_label' | t }}</label>
       <input type="text" [placeholder]="'notif.send.title_placeholder' | t"
@@ -148,8 +155,11 @@
       } @else if (reachFailed()) {
         <span class="reach-count">{{ 'notif.send.count_failed' | t }}</span>
       } @else if (reach() !== null) {
+        <!-- A scheduled broadcast is counted again when it goes out, so
+             today's number is only an estimate of who it will reach. -->
         <span class="reach-count">
-          {{ (reach() === 0 ? 'notif.send.reach_nobody' : 'notif.send.will_reach')
+          {{ (reach() === 0 ? 'notif.send.reach_nobody'
+               : when() === 'schedule' ? 'notif.schedule.about_reach' : 'notif.send.will_reach')
                | t : { count: reach()! } }}
         </span>
         @if (reachByType().length > 1) {
@@ -162,12 +172,50 @@
       }
     </div>
 
+    <!-- ========================= when ========================= -->
+    <div class="form-group">
+      <label>{{ 'notif.schedule.when' | t }}</label>
+      <!-- A scheduled broadcast only moves in time; it is never sent from here. -->
+      @if (editingId() === null) {
+        <div class="scope-switch">
+          <button type="button" class="scope" [class.active]="when() === 'now'" (click)="setWhen('now')">
+            {{ 'notif.schedule.now' | t }}
+          </button>
+          <button type="button" class="scope" [class.active]="when() === 'schedule'" (click)="setWhen('schedule')">
+            {{ 'notif.schedule.later' | t }}
+          </button>
+        </div>
+      }
+      @if (when() === 'schedule') {
+        <div class="schedule-row">
+          <input type="datetime-local" dir="ltr" step="60" [min]="scheduleMin()"
+                 [value]="scheduleAt()" (input)="scheduleAt.set($any($event.target).value)" />
+          <span class="tz-tag">{{ 'notif.schedule.cairo_time' | t }}</span>
+        </div>
+        @if (scheduleAt() && scheduleError()) {
+          <span class="field-error">{{ scheduleError()! | t }}</span>
+        } @else {
+          <span class="hint">{{ 'notif.schedule.hint' | t }}</span>
+        }
+      }
+    </div>
+
     @if (errorMsg()) { <div class="form-error">{{ errorMsg()! | t }}</div> }
-    @if (successMsg()) { <div class="form-success">{{ successMsg()! | t : successParams() }}</div> }
+    @if (successMsg()) {
+      <div class="form-success">
+        {{ successMsg()! | t : successParams() }}
+        @if (successMsg() === 'notif.schedule.saved') {
+          <a routerLink="/dashboard/notification/history" [queryParams]="{ status: 'scheduled' }">{{ 'notif.schedule.see_scheduled' | t }}</a>
+        }
+      </div>
+    }
 
     <div class="form-actions">
       <button class="send-btn" *appCanManage [disabled]="!canSend()" (click)="sendNotification()">
-        {{ (sending() ? 'notif.send.sending' : 'notif.send.send') | t }}
+        {{ (sending() ? 'notif.send.sending'
+             : editingId() !== null ? 'notif.schedule.save_changes'
+             : when() === 'schedule' ? 'notif.schedule.schedule_btn'
+             : 'notif.send.send') | t }}
       </button>
     </div>
 

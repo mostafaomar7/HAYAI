@@ -136,3 +136,40 @@
 }
 
 .sent-link:hover { text-decoration: underline; }
+
+/* ============== Status tabs and scheduling (2026-12-06) ============== */
+.new-btn {
+  background: #2563EB; color: #fff; border-radius: 8px; padding: 8px 14px;
+  font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; padding: 12px 24px; border-bottom: 1px solid #F3F4F6; }
+.tab {
+  background: #fff; border: 1px solid #E5E7EB; border-radius: 8px; padding: 7px 14px;
+  font-family: inherit; font-size: 13px; font-weight: 600; color: #6B7280; cursor: pointer;
+}
+.tab:hover { color: #111827; }
+.tab.active { background: #EFF6FF; border-color: #BFDBFE; color: #2563EB; }
+
+.status-pill {
+  display: inline-block; border-radius: 9999px; padding: 3px 10px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: #ECFDF5; color: #047857;
+}
+.status-pill[data-status="scheduled"] { background: #EFF6FF; color: #1D4ED8; }
+.status-pill[data-status="cancelled"] { background: #F3F4F6; color: #6B7280; }
+.when-cell { white-space: nowrap; }
+
+.action-col { width: 1%; white-space: nowrap; }
+.row-actions { display: flex; gap: 6px; }
+.row-btn {
+  background: #fff; border: 1px solid #E5E7EB; border-radius: 6px; padding: 5px 10px;
+  font-family: inherit; font-size: 12px; font-weight: 600; color: #374151; cursor: pointer;
+}
+.row-btn:hover { background: #F9FAFB; }
+.row-btn.danger { color: #DC2626; border-color: #FECACA; }
+.row-btn:disabled { opacity: .5; cursor: default; }
+
+@media (max-width: 600px) {
+  .table-header { flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
+  .tabs { padding: 10px 16px; }
+}

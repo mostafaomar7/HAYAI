@@ -1,0 +1,136 @@
+<div class="page-container">
+
+  <a class="back-link" routerLink="/dashboard/doctor">← {{ 'doctor_page.back' | t }}</a>
+
+  @if (loading()) {
+    <div class="card"><p class="table-hint">{{ 'common.loading' | t }}</p></div>
+  } @else if (loadError()) {
+    <div class="card"><p class="table-hint">{{ loadError()! | t }}</p></div>
+  } @else if (doctor(); as d) {
+
+    <!-- ===================== header ===================== -->
+    <div class="card doc-header">
+      <div class="doc-id">
+        @if (d.profile_image) {
+          <img class="doc-avatar" [src]="d.profile_image" alt="">
+        } @else {
+          <span class="doc-avatar initials">{{ initials(d.name) }}</span>
+        }
+        <div class="doc-name">
+          <h1>{{ d.name }}</h1>
+          <div class="doc-line">
+            @if (d.specialty) { <span>{{ d.specialty }}</span> }
+            @if (d.subspecialty) { <span>· {{ d.subspecialty }}</span> }
+            @if (d.role) { <span>· {{ d.role }}</span> }
+          </div>
+          <div class="doc-badges">
+            <span class="status-badge" [attr.data-status]="d.status" [title]="d.rejection_reason || ''">{{ approvalLabel() | t }}</span>
+            @if (d.account_status === 'blocked') { <span class="pill red">{{ 'users.account_blocked' | t }}</span> }
+            @if (d.credentials_verified) { <span class="pill green">{{ 'doctor_page.credentials_verified' | t }}</span> }
+            <button type="button" class="pill papers-pill" [class.green]="papersUploaded() >= papersRequired"
+                    [class.amber]="papersUploaded() < papersRequired" (click)="setTab('papers')">
+              {{ 'doctor_page.papers_count' | t : { n: papersUploaded(), of: papersRequired } }}
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="doc-contact">
+        @if (d.phone) { <div dir="ltr">{{ d.phone }}</div> }
+        @if (d.email) { <div dir="ltr" class="text-gray">{{ d.email }}</div> }
+        @if (d.plan) { <div class="text-gray">{{ 'common.plan' | t }}: {{ d.plan.name }}</div> }
+        <button type="button" class="btn-ghost btn-sm" (click)="openActivity()">{{ 'activity.title' | t }}</button>
+      </div>
+    </div>
+
+    <!-- ===================== tabs ===================== -->
+    <div class="tabs" role="tablist">
+      @for (t of tabs; track t) {
+        <button type="button" class="tab" role="tab" [class.active]="tab() === t" [attr.aria-selected]="tab() === t" (click)="setTab(t)">
+          {{ ('doctor_page.tab.' + t) | t }}
+          @if (overview(); as o) {
+            @if (t === 'requests') { <span class="tab-count">{{ o.requests.total }}</span> }
+            @if (t === 'patients') { <span class="tab-count">{{ o.patients.total }}</span> }
+          }
+          @if (t === 'papers') { <span class="tab-count">{{ papersUploaded() }}/{{ papersRequired }}</span> }
+        </button>
+      }
+    </div>
+
+    @switch (tab()) {
+      @case ('overview') {
+        @if (overviewLoading() && !overview()) {
+          <div class="card"><p class="table-hint">{{ 'common.loading' | t }}</p></div>
+        } @else if (overviewFailed()) {
+          <div class="card"><p class="table-hint">{{ 'doctor_page.load_failed' | t }}</p></div>
+        } @else if (overview(); as o) {
+          <div class="stats">
+            <button type="button" class="stat stat-btn" (click)="setTab('requests')">
+              <div class="stat-label">{{ 'doctor_page.ov.requests' | t }}</div>
+              <div class="stat-value">{{ o.requests.total }}</div>
+              <div class="stat-sub">{{ 'doctor_page.ov.open' | t : { count: o.requests.open } }}</div>
+            </button>
+            <button type="button" class="stat stat-btn" (click)="setTab('requests', true)">
+              <div class="stat-label">{{ 'doctor_page.ov.upcoming' | t }}</div>
+              <div class="stat-value">{{ o.bookings.upcoming }}</div>
+              <div class="stat-sub">
+                @if (o.bookings.next?.scheduled_at) { {{ 'doctor_page.ov.next' | t : { when: (o.bookings.next?.scheduled_at | cairoDate) } }} }
+                @else { {{ 'doctor_page.ov.no_next' | t }} }
+              </div>
+            </button>
+            <button type="button" class="stat stat-btn" (click)="setTab('patients')">
+              <div class="stat-label">{{ 'doctor_page.ov.patients' | t }}</div>
+              <div class="stat-value">{{ o.patients.total }}</div>
+              <!-- People the doctor typed into Partner, not accounts: a count only. -->
+              <div class="stat-sub">{{ 'doctor_page.ov.managed' | t : { count: o.patients.managed_patients } }}</div>
+            </button>
+            <button type="button" class="stat stat-btn" (click)="setTab('papers')">
+              <div class="stat-label">{{ 'doctor_page.ov.papers' | t }}</div>
+              <div class="stat-value">{{ o.documents.uploaded }}/{{ o.documents.required }}</div>
+              <div class="stat-sub">
+                {{ 'doctor_page.ov.verified' | t : { count: o.documents.verified } }}
+                @if (o.documents.missing.length) { · {{ 'doctor_page.ov.missing' | t : { list: missingLabel() } }} }
+              </div>
+            </button>
+          </div>
+
+          @if (byStatus().length) {
+            <div class="status-strip">
+              @for (s of byStatus(); track s.key) {
+                <span class="req-status" [attr.data-status]="s.key">{{ statusLabel(s.key) }} <b>{{ s.count }}</b></span>
+              }
+              @if (o.requests.last_request_at) {
+                <span class="text-gray last-req">{{ 'doctor_page.ov.last_request' | t : { when: (o.requests.last_request_at | cairoDate) } }}</span>
+              }
+            </div>
+          }
+
+          @if (o.bookings.next; as next) {
+            <div class="card">
+              <div class="card-head"><h3>{{ 'doctor_page.ov.next_booking' | t }}</h3></div>
+              <app-doctor-request-table [rows]="[next]" />
+            </div>
+          }
+
+          <div class="card">
+            <div class="card-head">
+              <h3>{{ 'doctor_page.ov.recent' | t }}</h3>
+              @if (o.requests.total > o.recent_requests.length) {
+                <button type="button" class="link-btn" (click)="setTab('requests')">{{ 'doctor_page.ov.see_all' | t }}</button>
+              }
+            </div>
+            <app-doctor-request-table [rows]="o.recent_requests" />
+          </div>
+        }
+      }
+      @case ('requests') {
+        <app-doctor-requests [doctorId]="id" [startUpcoming]="requestsUpcoming()" />
+      }
+      @case ('patients') {
+        <app-doctor-patients [doctorId]="id" />
+      }
+      @case ('papers') {
+        <app-doctor-papers [doctorId]="id" (changed)="onPapersChanged()" />
+      }
+    }
+  }
+</div>

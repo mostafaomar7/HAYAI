@@ -134,7 +134,23 @@ export interface BroadcastRequest {
    */
   link?: string | null;
   target_audience: BroadcastTarget;
+  /**
+   * Set to schedule instead of sending now: `YYYY-MM-DD HH:mm`, read by the
+   * server as Cairo time (ISO 8601 with an offset works too). Future, within
+   * a year; seconds are dropped. With it the answer is 201 `scheduled`;
+   * without it 202 and sent at once, as before.
+   */
+  scheduled_at?: string;
 }
+
+/** Since 2026-12-06. Every broadcast stored before that is `sent`. */
+export type BroadcastStatus = 'scheduled' | 'sent' | 'cancelled';
+
+/** Only the fields sent change. Accepted while the broadcast is `scheduled`. */
+export type BroadcastUpdate = Partial<BroadcastRequest>;
+
+/** The 422 for editing or cancelling one that already went out or was cancelled. */
+export const BROADCAST_NOT_SCHEDULED = 'BROADCAST_NOT_SCHEDULED';
 
 export interface BroadcastResponse {
   id: number;
@@ -146,7 +162,14 @@ export interface BroadcastResponse {
   target_audience: BroadcastTarget;
   queued_recipients: number;
   sent_by: number;
-  sent_at: string;
+  /** Null until it goes out. */
+  sent_at: string | null;
+  /** Absent on a server from before 2026-12-06: read that as `sent`. */
+  status?: BroadcastStatus;
+  scheduled_at?: string | null;
+  cancelled_at?: string | null;
+  cancelled_by?: number | null;
+  created_at?: string;
 }
 
 /**
@@ -292,7 +315,24 @@ export class NotificationsService {
     );
   }
 
-  broadcastHistory(query: { page?: number; per_page?: number } = {}): Observable<PagedResult<BroadcastResponse>> {
+  /** `status=scheduled` comes back in sending order, soonest first. */
+  broadcastHistory(
+    query: { page?: number; per_page?: number; status?: BroadcastStatus } = {}
+  ): Observable<PagedResult<BroadcastResponse>> {
     return this.api.getPaged<BroadcastResponse>('/admin/notifications/broadcast/history', query);
+  }
+
+  broadcastGet(id: number): Observable<BroadcastResponse> {
+    return this.api.get<BroadcastResponse>(`/admin/notifications/broadcast/${id}`);
+  }
+
+  /** 422 `BROADCAST_NOT_SCHEDULED` once it has gone out or was cancelled. */
+  broadcastUpdate(id: number, body: BroadcastUpdate): Observable<BroadcastResponse> {
+    return this.api.patch<BroadcastResponse>(`/admin/notifications/broadcast/${id}`, body);
+  }
+
+  /** The row stays in the history as `cancelled`. */
+  broadcastCancel(id: number): Observable<BroadcastResponse> {
+    return this.api.post<BroadcastResponse>(`/admin/notifications/broadcast/${id}/cancel`);
   }
 }

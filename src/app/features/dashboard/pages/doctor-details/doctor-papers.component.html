@@ -1,0 +1,122 @@
+@if (loading() && !slots().length) {
+  <div class="card"><p class="table-hint">{{ 'common.loading' | t }}</p></div>
+} @else if (failed()) {
+  <div class="card"><p class="table-hint">{{ 'doctor_page.load_failed' | t }}</p></div>
+} @else {
+  <div class="papers">
+    @for (slot of slots(); track slot.document_type) {
+      <div class="paper card" [class.empty]="!slot.document">
+        <div class="paper-head">
+          <h3>{{ slot.document_type_label || (('doctor_page.papers.type.' + slot.document_type) | t) }}</h3>
+          @if (slot.document; as doc) {
+            <span class="pill" [ngClass]="statusClass(doc.status)">{{ doc.status_label || doc.status }}</span>
+          }
+        </div>
+
+        @if (slot.document; as doc) {
+          <div class="paper-preview">
+            @if (isImage(doc) && previews()[doc.id]) {
+              <img [src]="previews()[doc.id]" [alt]="doc.file_name || ''" (click)="open(doc)">
+            } @else {
+              <button type="button" class="file-tile" (click)="open(doc)" [disabled]="busy().has(doc.id)">
+                <span class="file-ext">{{ (doc.file_type || 'file') | uppercase }}</span>
+                <span class="file-open">{{ 'doctor_page.papers.open' | t }}</span>
+              </button>
+            }
+          </div>
+
+          <div class="paper-meta">
+            <div class="paper-name" [title]="doc.file_name || ''">{{ doc.file_name || '—' }} <span class="text-gray">{{ sizeLabel(doc.file_size) }}</span></div>
+            <span class="pill" [class.blue]="doc.source === 'dashboard'">
+              {{ (doc.source === 'app' ? 'doctor_page.papers.from_app' : 'doctor_page.papers.from_dashboard') | t }}
+            </span>
+            <span class="sub-line">
+              {{ 'doctor_page.papers.uploaded' | t : { when: (doc.uploaded_at | cairoDate) } }}
+              @if (doc.uploaded_by) { · {{ doc.uploaded_by.name }} }
+            </span>
+            @if (doc.reviewed_at) {
+              <span class="sub-line">
+                {{ 'doctor_page.papers.reviewed_on' | t : { when: (doc.reviewed_at | cairoDate) } }}
+                @if (doc.reviewed_by) { · {{ doc.reviewed_by.name }} }
+              </span>
+            }
+            @if (doc.status === 'rejected' && doc.rejection_reason) {
+              <div class="reject-reason">{{ doc.rejection_reason }}</div>
+            }
+          </div>
+
+          <div class="paper-actions">
+            <button type="button" class="btn-ghost btn-sm" [disabled]="busy().has(doc.id)" (click)="open(doc)">{{ 'doctor_page.papers.open' | t }}</button>
+            <button type="button" class="btn-ghost btn-sm" [disabled]="busy().has(doc.id)" (click)="open(doc, true)">{{ 'doctor_page.papers.download' | t }}</button>
+            <ng-container *appCanManage>
+              @if (doc.status !== 'verified') {
+                <button type="button" class="btn-ghost btn-sm ok" [disabled]="busy().has(doc.id)" (click)="review(doc, 'verified')">{{ 'doctor_page.papers.verify' | t }}</button>
+              }
+              @if (doc.status !== 'rejected') {
+                <button type="button" class="btn-ghost btn-sm" [disabled]="busy().has(doc.id)" (click)="review(doc, 'rejected')">{{ 'doctor_page.papers.reject' | t }}</button>
+              }
+              @if (doc.status !== 'pending') {
+                <button type="button" class="btn-ghost btn-sm" [disabled]="busy().has(doc.id)" (click)="review(doc, 'pending')">{{ 'doctor_page.papers.to_pending' | t }}</button>
+              }
+              <button type="button" class="btn-ghost btn-sm" [disabled]="busy().has(doc.id)" (click)="openSave(slot)">{{ 'doctor_page.papers.replace' | t }}</button>
+              <button type="button" class="btn-danger btn-sm" [disabled]="busy().has(doc.id)" (click)="remove(doc)">{{ 'doctor_page.papers.delete' | t }}</button>
+            </ng-container>
+          </div>
+        } @else {
+          <div class="paper-empty">
+            <p class="text-gray">{{ 'doctor_page.papers.not_uploaded' | t }}</p>
+            <button type="button" class="btn-primary btn-sm" *appCanManage (click)="openSave(slot)">{{ 'doctor_page.papers.upload' | t }}</button>
+          </div>
+        }
+      </div>
+    }
+  </div>
+  <p class="field-hint papers-hint">{{ 'doctor_page.papers.hint' | t }}</p>
+}
+
+@if (saving(); as slot) {
+  <div class="modal-backdrop" (click)="closeSave()">
+    <div class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ (slot.document ? 'doctor_page.papers.replace_heading' : 'doctor_page.papers.upload_heading') | t : { type: slot.document_type_label } }}</h3>
+        <button type="button" class="modal-close" (click)="closeSave()">×</button>
+      </div>
+      <div class="modal-body">
+        @if (sError()) { <div class="form-error">{{ sError()! | t }}</div> }
+
+        <div class="field">
+          <label>{{ 'doctor_page.papers.file' | t }}</label>
+          <input #fileInput type="file" class="visually-hidden" [accept]="accept" (change)="pickFile(fileInput)">
+          <div class="file-pick">
+            <button type="button" class="btn-ghost" (click)="fileInput.click()">{{ 'doctor_page.papers.choose_file' | t }}</button>
+            <span class="text-gray file-picked">{{ sFile()?.name || ('doctor_page.papers.no_file' | t) }}</span>
+          </div>
+          <span class="field-hint">{{ 'doctor_page.papers.file_rules' | t }}</span>
+        </div>
+
+        <div class="field">
+          <label>{{ 'doctor_page.papers.status' | t }}</label>
+          <select [value]="sStatus()" (change)="sStatus.set($any($event.target).value)">
+            <option value="verified">{{ 'doctor_page.papers.status_verified' | t }}</option>
+            <option value="pending">{{ 'doctor_page.papers.status_pending' | t }}</option>
+            <option value="rejected">{{ 'doctor_page.papers.status_rejected' | t }}</option>
+          </select>
+          <span class="field-hint">{{ 'doctor_page.papers.status_hint' | t }}</span>
+        </div>
+
+        @if (sStatus() === 'rejected') {
+          <div class="field">
+            <label>{{ 'doctor_page.papers.reason' | t }}</label>
+            <textarea rows="3" maxlength="1000" [value]="sReason()" (input)="sReason.set($any($event.target).value)"></textarea>
+          </div>
+        }
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-ghost" [disabled]="sSending()" (click)="closeSave()">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="btn-primary" [disabled]="sSending() || !sFile()" (click)="save()">
+          {{ (sSending() ? 'common.saving' : 'common.save') | t }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

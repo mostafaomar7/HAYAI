@@ -1,0 +1,303 @@
+<div class="page-container">
+
+  <div class="page-head">
+    <div>
+      <h1>{{ 'notif.reminders.title' | t }}</h1>
+      <p class="text-gray">{{ 'notif.reminders.subtitle' | t }}</p>
+    </div>
+    <div class="head-actions" *appCanManage>
+      @if (pickedCount()) {
+        <span class="picked">{{ 'notif.reminders.picked' | t : { count: pickedCount() } }}</span>
+        <button type="button" class="link-btn" (click)="clearPicks()">{{ 'notif.reminders.clear_picks' | t }}</button>
+      }
+      <button type="button" class="btn-primary" (click)="openSend()">
+        {{ (pickedCount() ? 'notif.reminders.send_picked' : 'notif.reminders.send_btn') | t }}
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================== automatic line ===================== -->
+  @if (summary(); as s) {
+    <div class="auto-line" [class.off]="!s.automatic.enabled">
+      <span class="pill" [class.green]="s.automatic.enabled" [class.gray]="!s.automatic.enabled">
+        {{ (s.automatic.enabled ? 'notif.reminders.auto.on' : 'notif.reminders.auto.off') | t }}
+      </span>
+      <span>
+        @if (s.automatic.enabled) {
+          {{ 'notif.reminders.auto.detail' | t : {
+               first: hoursLabel(s.automatic.first_after_hours),
+               second: hoursLabel(s.automatic.second_after_hours),
+               window: windowLabel(s.automatic.sends_between),
+               days: s.automatic.max_age_days,
+               gap: hoursLabel(s.automatic.min_gap_hours) } }}
+        } @else {
+          {{ 'notif.reminders.auto.off_detail' | t }}
+        }
+      </span>
+      @if (canOpenSettings()) {
+        <a routerLink="/dashboard/settings" [fragment]="s.automatic.setting_key">{{ 'notif.reminders.auto.settings_link' | t }}</a>
+      }
+    </div>
+  } @else if (summaryFailed()) {
+    <div class="form-error">{{ 'notif.reminders.summary_failed' | t }}</div>
+  }
+
+  <!-- ===================== numbers ===================== -->
+  @if (summary(); as s) {
+    <div class="stat-groups">
+      <section class="stat-group">
+        <h2>{{ 'notif.reminders.aud.unfinished_signups' | t }}</h2>
+        <div class="stats">
+          <div class="stat"><div class="stat-label">{{ 'notif.reminders.stat.total' | t }}</div><div class="stat-value">{{ s.unfinished_signups.total }}</div></div>
+          <div class="stat"><div class="stat-label">{{ 'notif.reminders.stat.reachable' | t }}</div><div class="stat-value">{{ s.unfinished_signups.reachable }}</div></div>
+          <div class="stat"><div class="stat-label">{{ 'notif.reminders.stat.new_7d' | t }}</div><div class="stat-value">{{ s.unfinished_signups.new_last_7_days }}</div></div>
+          <div class="stat"><div class="stat-label">{{ 'notif.reminders.stat.reminded' | t }}</div><div class="stat-value">{{ s.unfinished_signups.reminded }}</div></div>
+        </div>
+      </section>
+
+      <section class="stat-group">
+        <h2>{{ 'notif.reminders.aud.not_registered' | t }}</h2>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-label">{{ 'notif.reminders.stat.total' | t }}</div>
+            <div class="stat-value">{{ s.not_registered.total }}</div>
+            @if (breakdown(s.not_registered.by_app, 'app')) { <div class="stat-sub">{{ breakdown(s.not_registered.by_app, 'app') }}</div> }
+          </div>
+          <div class="stat">
+            <div class="stat-label">{{ 'notif.reminders.stat.reachable' | t }}</div>
+            <div class="stat-value">{{ s.not_registered.reachable }}</div>
+            @if (breakdown(s.not_registered.by_platform, 'platform')) { <div class="stat-sub">{{ breakdown(s.not_registered.by_platform, 'platform') }}</div> }
+          </div>
+          <div class="stat"><div class="stat-label">{{ 'notif.reminders.stat.new_7d' | t }}</div><div class="stat-value">{{ s.not_registered.new_last_7_days }}</div></div>
+          <div class="stat"><div class="stat-label">{{ 'notif.reminders.stat.reminded' | t }}</div><div class="stat-value">{{ s.not_registered.reminded }}</div></div>
+        </div>
+        @if (!s.not_registered.total) {
+          <p class="note small-note">{{ 'notif.reminders.installs_start_note' | t }}</p>
+        }
+      </section>
+    </div>
+
+    <p class="sent-week text-gray">
+      {{ 'notif.reminders.last_7d' | t : { auto: s.reminders_last_7_days.auto, manual: s.reminders_last_7_days.manual } }}
+    </p>
+  }
+
+  <!-- ===================== the two lists ===================== -->
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab" role="tab" [class.active]="tab() === 'unfinished_signups'" (click)="tab.set('unfinished_signups')">
+      {{ 'notif.reminders.aud.unfinished_signups' | t }} <span class="tab-count">{{ unfinishedTotal() }}</span>
+    </button>
+    <button type="button" class="tab" role="tab" [class.active]="tab() === 'not_registered'" (click)="tab.set('not_registered')">
+      {{ 'notif.reminders.aud.not_registered' | t }} <span class="tab-count">{{ installsTotal() }}</span>
+    </button>
+  </div>
+
+  @if (tab() === 'unfinished_signups') {
+    <div class="card">
+      <div class="filters">
+        <input type="search" [placeholder]="'notif.reminders.search_unfinished' | t" [value]="fSearch()"
+               (input)="onSearch($any($event.target).value)" />
+        <label class="check">
+          <input type="checkbox" [checked]="fUnfinishedReachable()" (change)="setUnfinishedReachable($any($event.target).checked)">
+          {{ 'notif.reminders.only_reachable' | t }}
+        </label>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="check-col" *appCanManage>
+                <input type="checkbox" [checked]="allUsersOnPage()" (change)="togglePageUsers()" [attr.aria-label]="'notif.reminders.pick_page' | t">
+              </th>
+              <th>{{ 'common.name' | t }}</th>
+              <th>{{ 'notif.reminders.col.signed_in_with' | t }}</th>
+              <th>{{ 'notif.reminders.col.type' | t }}</th>
+              <th>{{ 'notif.reminders.col.signed_up' | t }}</th>
+              <th>{{ 'notif.reminders.col.last_seen' | t }}</th>
+              <th>{{ 'notif.reminders.col.push' | t }}</th>
+              <th>{{ 'notif.reminders.col.reminders' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (unfinishedLoading()) {
+              <tr><td colspan="8" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+            } @else if (unfinishedFailed()) {
+              <tr><td colspan="8" class="table-hint">{{ 'notif.reminders.list_failed' | t }}</td></tr>
+            } @else if (!unfinished().length) {
+              <tr><td colspan="8" class="table-hint">{{ 'notif.reminders.no_unfinished' | t }}</td></tr>
+            } @else {
+              @for (u of unfinished(); track u.id) {
+                <tr class="clickable" [class.selected]="pickedUsers().has(u.id)" (click)="openUser(u)">
+                  <td class="check-col" *appCanManage (click)="$event.stopPropagation()">
+                    <input type="checkbox" [checked]="pickedUsers().has(u.id)" (change)="toggleUser(u.id)">
+                  </td>
+                  <td>
+                    <strong>{{ u.name || '—' }}</strong>
+                    @if (u.email) { <span class="sub-line" dir="ltr">{{ u.email }}</span> }
+                  </td>
+                  <td>{{ providersLabel(u.sign_in_providers) }}</td>
+                  <td>{{ userTypeLabel(u.user_type) }}</td>
+                  <td class="nowrap text-gray">{{ u.signed_up_at | cairoDate }}</td>
+                  <td class="nowrap text-gray">{{ u.last_seen_at | cairoDate }}</td>
+                  <td>
+                    <span class="pill" [class.green]="u.has_push" [class.gray]="!u.has_push">
+                      {{ (u.has_push ? 'notif.reminders.push_on' : 'notif.reminders.push_off') | t }}
+                    </span>
+                  </td>
+                  <td class="nowrap">
+                    {{ u.reminders_count }}
+                    @if (u.last_reminded_at) { <span class="sub-line">{{ u.last_reminded_at | cairoDate }}</span> }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination [page]="unfinishedPage()" [total]="unfinishedTotal()" [perPage]="perPage" (pageChange)="unfinishedPageTo($event)" />
+    </div>
+  } @else {
+    <div class="card">
+      <div class="filters">
+        <select [value]="fApp()" (change)="setInstallFilter('app', $any($event.target).value)">
+          <option value="">{{ 'notif.reminders.any_app' | t }}</option>
+          <option value="patient">{{ appLabel('patient') }}</option>
+          <option value="partner">{{ appLabel('partner') }}</option>
+        </select>
+        <select [value]="fPlatform()" (change)="setInstallFilter('platform', $any($event.target).value)">
+          <option value="">{{ 'notif.reminders.any_platform' | t }}</option>
+          <option value="android">Android</option>
+          <option value="ios">iOS</option>
+        </select>
+        <label class="check">
+          <input type="checkbox" [checked]="fInstallReachable()" (change)="setInstallFilter('reachable', $any($event.target).checked)">
+          {{ 'notif.reminders.only_reachable' | t }}
+        </label>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="check-col" *appCanManage>
+                <input type="checkbox" [checked]="allInstallsOnPage()" (change)="togglePageInstalls()" [attr.aria-label]="'notif.reminders.pick_page' | t">
+              </th>
+              <th>{{ 'notif.reminders.col.app' | t }}</th>
+              <th>{{ 'notif.reminders.col.platform' | t }}</th>
+              <th>{{ 'notif.reminders.col.version' | t }}</th>
+              <th>{{ 'notif.reminders.col.first_seen' | t }}</th>
+              <th>{{ 'notif.reminders.col.last_seen' | t }}</th>
+              <th>{{ 'notif.reminders.col.push' | t }}</th>
+              <th>{{ 'notif.reminders.col.reminders' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (installsLoading()) {
+              <tr><td colspan="8" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+            } @else if (installsFailed()) {
+              <tr><td colspan="8" class="table-hint">{{ 'notif.reminders.list_failed' | t }}</td></tr>
+            } @else if (!installs().length) {
+              <tr><td colspan="8" class="table-hint">
+                {{ (installsNeverReported() ? 'notif.reminders.installs_start_note' : 'notif.reminders.no_installs') | t }}
+              </td></tr>
+            } @else {
+              @for (i of installs(); track i.id) {
+                <tr [class.selected]="pickedInstalls().has(i.id)">
+                  <td class="check-col" *appCanManage>
+                    <input type="checkbox" [checked]="pickedInstalls().has(i.id)" (change)="toggleInstall(i.id)">
+                  </td>
+                  <td>{{ appLabel(i.app) }}</td>
+                  <td>{{ platformLabel(i.platform) }}</td>
+                  <td class="nowrap" dir="ltr">{{ i.app_version || '—' }}@if (i.app_build) { ({{ i.app_build }}) }</td>
+                  <td class="nowrap text-gray">{{ i.first_seen_at | cairoDate }}</td>
+                  <td class="nowrap text-gray">{{ i.last_seen_at | cairoDate }}</td>
+                  <td>
+                    <span class="pill" [class.green]="i.has_push" [class.gray]="!i.has_push">
+                      {{ (i.has_push ? 'notif.reminders.push_on' : 'notif.reminders.push_off') | t }}
+                    </span>
+                  </td>
+                  <td class="nowrap">
+                    {{ i.reminders_count }}
+                    @if (i.last_reminded_at) { <span class="sub-line">{{ i.last_reminded_at | cairoDate }}</span> }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination [page]="installsPage()" [total]="installsTotal()" [perPage]="perPage" (pageChange)="installsPageTo($event)" />
+    </div>
+  }
+</div>
+
+<!-- ===================== send dialog ===================== -->
+@if (dialogOpen()) {
+  <div class="modal-backdrop" (click)="closeSend()">
+    <div class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ (result() ? 'notif.reminders.result.title' : 'notif.reminders.send.title') | t }}</h3>
+        <button type="button" class="modal-close" (click)="closeSend()">×</button>
+      </div>
+
+      @if (result()) {
+        <div class="modal-body">
+          @for (r of resultRows(); track r.audience) {
+            <div class="result-row">
+              <strong>{{ ('notif.reminders.aud.' + r.audience) | t }}</strong>
+              <span>{{ 'notif.reminders.result.line' | t : { sent: r.sent, skipped: r.skipped_recently_reminded, off: r.unreachable } }}</span>
+            </div>
+          } @empty {
+            <p class="text-gray">{{ 'notif.reminders.result.nothing' | t }}</p>
+          }
+          <p class="field-hint">{{ 'notif.reminders.result.gap_hint' | t }}</p>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-primary" (click)="closeSend()">{{ 'common.close' | t }}</button>
+        </div>
+      } @else {
+        <div class="modal-body">
+          @if (sendError()) { <div class="form-error">{{ sendError()! | t }}</div> }
+
+          <div class="field">
+            <label>{{ 'notif.reminders.send.who' | t }}</label>
+            @for (a of audiences; track a) {
+              <label class="check-row">
+                <input type="checkbox" [checked]="dAudiences().has(a)" (change)="toggleAudience(a)">
+                <span>
+                  {{ ('notif.reminders.aud.' + a) | t }}
+                  <span class="sub-line">
+                    {{ pickedFor(a)
+                         ? ('notif.reminders.send.only_picked' | t : { count: pickedFor(a) })
+                         : ('notif.reminders.send.whole' | t) }}
+                  </span>
+                </span>
+              </label>
+            }
+          </div>
+
+          <div class="field">
+            <label>{{ 'notif.reminders.send.custom_title' | t }} <span class="text-gray">{{ 'common.optional' | t }}</span></label>
+            <input type="text" [attr.maxlength]="titleMax" [value]="dTitle()" (input)="dTitle.set($any($event.target).value)">
+          </div>
+          <div class="field">
+            <label>{{ 'notif.reminders.send.custom_body' | t }} <span class="text-gray">{{ 'common.optional' | t }}</span></label>
+            <textarea rows="3" [attr.maxlength]="bodyMax" [value]="dBody()" (input)="dBody.set($any($event.target).value)"></textarea>
+            @if (textError()) {
+              <span class="field-hint err">{{ textError()! | t }}</span>
+            } @else {
+              <span class="field-hint">{{ 'notif.reminders.send.text_hint' | t }}</span>
+            }
+          </div>
+
+          <p class="note">{{ 'notif.reminders.send.gap_note' | t }}</p>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-ghost" (click)="closeSend()" [disabled]="sending()">{{ 'common.cancel' | t }}</button>
+          <button type="button" class="btn-primary" [disabled]="!canSend()" (click)="send()">
+            {{ (sending() ? 'notif.send.sending' : 'notif.reminders.send.confirm') | t }}
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}

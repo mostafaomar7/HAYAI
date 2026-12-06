@@ -43,6 +43,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'PlansManagements', label: 'menu.plans', iconName: 'plans', route: '/dashboard/plans', area: 'subscriptions', roles: ['admin'] },
   { id: 'SendNotifications', label: 'menu.send_notifications', iconName: 'notifications', route: '/dashboard/notification', area: 'notifications', roles: ['admin'] },
   { id: 'NotificationHistory', label: 'menu.notification_history', iconName: 'notifications', route: '/dashboard/notification/history', area: 'notifications', roles: ['admin'] },
+  { id: 'SignupReminders', label: 'menu.signup_reminders', iconName: 'notifications', route: '/dashboard/notification/signup-reminders', area: 'notifications', roles: ['admin'] },
   // Hidden from the sidebar on request. The page, its route and its service are
   // all still in place — restore this line to bring the entry back.
   // { id: 'HospitalVerifications', label: 'menu.hospital_verifications', iconName: 'centers', route: '/dashboard/hospital-verifications', roles: ['admin'] },

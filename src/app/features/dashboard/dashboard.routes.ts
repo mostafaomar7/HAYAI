@@ -125,6 +125,13 @@ export const DASHBOARD_ROUTES: Routes = [
     loadComponent: () => import('./pages/users/doctor/doctor').then(m => m.Doctor)
   },
   {
+    // One doctor: papers, requests, patients, bookings. Under `doctor/`, so
+    // it takes the `doctors` area like the list.
+    path: 'doctor/:id',
+    data: { title: 'doctor_page.title' },
+    loadComponent: () => import('./pages/doctor-details/doctor-details').then(m => m.DoctorDetails)
+  },
+  {
     path: 'pharmacies',
     data: { title: 'menu.users.pharmacies' },
     loadComponent: () => import('./pages/users/pharmacies/pharmacies').then(m => m.Pharmacies)
@@ -570,6 +577,12 @@ export const DASHBOARD_ROUTES: Routes = [
   {
     path: 'website',
     loadChildren: () => import('./pages/website/website.routes').then(m => m.WEBSITE_ROUTES)
+  },
+  {
+    path: 'notification/signup-reminders',
+    data: { title: 'menu.signup_reminders' },
+    loadComponent: () =>
+      import('./pages/signup-reminders/signup-reminders').then(m => m.SignupReminders)
   },
   {
     path: 'notification/history',

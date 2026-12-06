@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { UserListBase } from '../user-list.base';
 import { DoctorItem, UserResource } from '../../../../../core/services/users.service';
 import { LookupItem, LookupsService } from '../../../../../core/services/lookups.service';
@@ -12,7 +13,7 @@ import { DoctorLocationsComponent } from './doctor-locations.component';
 @Component({
   selector: 'app-doctor',
   standalone: true,
-  imports: [CommonModule, CanManageDirective, FormsModule, TPipe, PaginationComponent, DoctorLocationsComponent],
+  imports: [CommonModule, CanManageDirective, FormsModule, TPipe, PaginationComponent, DoctorLocationsComponent, RouterLink],
   templateUrl: './doctor.html',
   styleUrl: './doctor.css'
 })

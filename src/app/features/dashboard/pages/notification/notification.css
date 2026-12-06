@@ -300,3 +300,20 @@ input[type="url"] {
 }
 
 input[type="url"]:focus { border-color: #3B82F6; background-color: #ffffff; }
+
+/* ================= Scheduling (2026-12-06) ================= */
+.edit-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 24px; padding: 12px 16px; border-radius: 10px;
+  background: #EFF6FF; color: #1E40AF; font-size: 14px; font-weight: 600;
+}
+.edit-banner a, .form-success a { color: inherit; text-decoration: underline; margin-inline-start: 8px; }
+.schedule-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.schedule-row input[type="datetime-local"] { width: auto; min-width: 220px; max-width: 100%; }
+.tz-tag {
+  font-size: 12px; font-weight: 600; color: #475569;
+  background: #F1F5F9; border-radius: 999px; padding: 4px 10px;
+}
+@media (max-width: 600px) {
+  .schedule-row input[type="datetime-local"] { width: 100%; }
+}

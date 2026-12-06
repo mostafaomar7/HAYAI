@@ -3,14 +3,23 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  BROADCAST_NOT_SCHEDULED,
   BroadcastGender,
+  BroadcastResponse,
   BroadcastSpecialty,
   BroadcastTarget,
   DoctorSpecialty,
   NotificationsService,
   USER_TYPE_LABEL
 } from '../../../../core/services/notifications.service';
+import {
+  cairoInputCheck,
+  cairoInputToApi,
+  cairoInputValue,
+  cairoNowInput
+} from '../../../../shared/utils/cairo-time.util';
 import { LookupItem, LookupsService } from '../../../../core/services/lookups.service';
 import { apiErrorText } from '../../../../shared/utils/api-error.util';
 import { debounce } from '../../../../shared/utils/debounce.util';
@@ -70,7 +79,7 @@ const FALLBACK_TYPES: LookupItem[] = [
 @Component({
   selector: 'app-notification',
   standalone: true,
-  imports: [CommonModule, CanManageDirective, FormsModule, TPipe],
+  imports: [CommonModule, CanManageDirective, FormsModule, TPipe, RouterLink],
   templateUrl: './notification.html',
   styleUrl: './notification.css'
 })
@@ -87,6 +96,31 @@ export class Notification {
   title = signal('');
   body = signal('');
   link = signal('');
+
+  // ───── when it goes out (2026-12-06)
+
+  /** `now` is the old behaviour, untouched. `schedule` sends `scheduled_at`. */
+  when = signal<'now' | 'schedule'>('now');
+  /** A `datetime-local` value, in Cairo time. */
+  scheduleAt = signal('');
+  /** Cairo now, for the picker's `min`. Refreshed whenever the picker opens. */
+  scheduleMin = signal(cairoNowInput());
+
+  /**
+   * Set when the page was opened as `?edit=<id>` from the history: the form
+   * then edits that scheduled broadcast instead of creating one, and "Send
+   * now" is not offered (a scheduled broadcast only moves in time).
+   */
+  editingId = signal<number | null>(null);
+  editLoading = signal(false);
+  /** Lets an edit clear a link the broadcast had; a new one just leaves it out. */
+  private hadLink = false;
+
+  scheduleError = computed<string | null>(() => {
+    if (this.when() !== 'schedule') return null;
+    const check = cairoInputCheck(this.scheduleAt());
+    return check === 'ok' ? null : `notif.schedule.error_${check}`;
+  });
 
   /** `all` ignores the type list; `user_type` sends to exactly what is ticked. */
   everyone = signal(true);
@@ -169,16 +203,26 @@ export class Notification {
     !!this.body().trim() &&
     !this.tooLong() &&
     !this.linkError() &&
+    !this.scheduleError() &&
+    !this.editLoading() &&
     !this.nobodySelected()
   );
 
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+
   constructor() {
+    const editId = Number(this.route.snapshot.queryParamMap.get('edit'));
+    if (editId > 0) this.loadForEdit(editId);
+
     this.lookups.userTypes().pipe(takeUntilDestroyed()).subscribe({
       next: rows => { if (rows?.length) this.userTypes.set(rows); this.refreshReach(); },
       // The fallback is already in place and carries the same spellings.
       error: () => this.refreshReach()
     });
-    this.loadTree();
+    // When editing, the tree waits for the broadcast: which tree to load
+    // depends on its ticks, and two loads racing could drop them.
+    if (this.editingId() === null) this.loadTree();
   }
 
   // ───────────────────────────────────────────────────────── specialties
@@ -396,11 +440,17 @@ export class Notification {
   setBody(value: string): void { this.body.set(value); }
   setLink(value: string): void { this.link.set(value); }
 
+  setWhen(value: 'now' | 'schedule'): void {
+    this.when.set(value);
+    if (value === 'schedule') this.scheduleMin.set(cairoNowInput());
+    this.errorMsg.set(null);
+  }
+
   sendNotification(): void {
     if (!this.canSend()) {
       this.errorMsg.set(
         this.nobodySelected() ? 'notif.send.pick_audience'
-          : this.linkError() ?? 'notif.send.required_fields'
+          : this.linkError() ?? this.scheduleError() ?? 'notif.send.required_fields'
       );
       return;
     }
@@ -410,6 +460,14 @@ export class Notification {
     this.successMsg.set(null);
 
     const link = this.link().trim();
+    const scheduledAt = this.when() === 'schedule' ? cairoInputToApi(this.scheduleAt()) : null;
+    const editing = this.editingId();
+
+    if (editing !== null) {
+      this.saveEdit(editing, link, scheduledAt!);
+      return;
+    }
+
     this.svc
       .broadcast({
         title: this.title().trim(),
@@ -417,13 +475,20 @@ export class Notification {
         // Omitted rather than sent empty: a server that does not know the
         // field yet should not be handed a blank one to store.
         ...(link ? { link } : {}),
-        target_audience: this.target()
+        target_audience: this.target(),
+        ...(scheduledAt ? { scheduled_at: scheduledAt } : {})
       })
       .subscribe({
         next: r => {
           this.sending.set(false);
-          this.successParams.set({ count: r.queued_recipients ?? 0 });
-          this.successMsg.set('notif.send.queued');
+          if (scheduledAt) {
+            this.successParams.set({ time: this.cairoLabel(r.scheduled_at ?? null, scheduledAt) });
+            this.successMsg.set('notif.schedule.saved');
+            this.scheduleAt.set('');
+          } else {
+            this.successParams.set({ count: r.queued_recipients ?? 0 });
+            this.successMsg.set('notif.send.queued');
+          }
           this.title.set('');
           this.body.set('');
           this.link.set('');
@@ -435,5 +500,96 @@ export class Notification {
           this.errorMsg.set(apiErrorText(err, 'notif.send.failed'));
         }
       });
+  }
+
+  // ───────────────────────────────────────────────────────── editing
+
+  /**
+   * Fills the form from a scheduled broadcast. One that already went out or
+   * was cancelled cannot be edited, so the page says so instead of opening a
+   * form whose Save would only answer 422.
+   */
+  private loadForEdit(id: number): void {
+    this.editingId.set(id);
+    this.editLoading.set(true);
+    this.when.set('schedule');
+    this.svc.broadcastGet(id).subscribe({
+      next: b => {
+        this.editLoading.set(false);
+        if ((b.status ?? 'sent') !== 'scheduled') {
+          this.editingId.set(null);
+          this.when.set('now');
+          this.errorMsg.set('notif.schedule.not_scheduled');
+          this.loadTree();
+          return;
+        }
+        this.fillFrom(b);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.editLoading.set(false);
+        this.editingId.set(null);
+        this.when.set('now');
+        this.errorMsg.set(apiErrorText(err, 'notif.schedule.load_failed'));
+        this.loadTree();
+      }
+    });
+  }
+
+  private fillFrom(b: BroadcastResponse): void {
+    this.title.set(b.title ?? '');
+    this.body.set(b.body ?? '');
+    this.link.set(b.link ?? '');
+    this.hadLink = !!b.link;
+    this.scheduleAt.set(cairoInputValue(b.scheduled_at ?? null));
+
+    const t = b.target_audience ?? { type: 'all' };
+    this.everyone.set(t.type !== 'user_type');
+    this.selectedTypes.set(new Set(t.userTypes ?? []));
+    this.selectedGenders.set(new Set(t.genders ?? []));
+    this.selectedSpecialties.set(new Set(t.specialtyIds ?? []));
+    this.selectedSubspecialties.set(new Set(t.subspecialtyIds ?? []));
+    // The default tree hides specialties with no registered doctor, and a
+    // tick missing from the tree is dropped. Show them all, so the audience
+    // the admin saved is the audience they see and save again.
+    if (this.selectedSpecialties().size || this.selectedSubspecialties().size) {
+      this.withDoctors.set(false);
+    }
+    this.loadTree();
+    this.refreshReach();
+  }
+
+  /** Every field is sent: the form shows all of them, so all of them are meant. */
+  private saveEdit(id: number, link: string, scheduledAt: string): void {
+    this.svc
+      .broadcastUpdate(id, {
+        title: this.title().trim(),
+        body: this.body().trim(),
+        ...(link ? { link } : this.hadLink ? { link: null } : {}),
+        target_audience: this.target(),
+        scheduled_at: scheduledAt
+      })
+      .subscribe({
+        next: () => {
+          this.sending.set(false);
+          this.router.navigate(['/dashboard/notification/history'], {
+            queryParams: { status: 'scheduled', saved: id }
+          });
+        },
+        error: (err: HttpErrorResponse) => {
+          this.sending.set(false);
+          // It went out (or was cancelled) while the form was open.
+          this.errorMsg.set(
+            err.error?.error_code === BROADCAST_NOT_SCHEDULED
+              ? err.error?.message || 'notif.schedule.not_scheduled'
+              : apiErrorText(err, 'notif.schedule.save_failed')
+          );
+        }
+      });
+  }
+
+  /** The server's time if it sent one, else the one picked; Cairo either way. */
+  private cairoLabel(iso: string | null, picked: string): string {
+    const value = iso ? cairoInputValue(iso) : picked.replace(' ', 'T');
+    return value.replace('T', ' ');
   }
 }

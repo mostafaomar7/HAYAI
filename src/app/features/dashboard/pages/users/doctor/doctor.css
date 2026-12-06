@@ -461,3 +461,8 @@
   font-size: 11px; font-weight: 600; white-space: nowrap;
   background: #FEF3F2; color: #B42318; border: 1px solid #FECDCA;
 }
+
+/* The name opens the doctor's page; the menu's first two items are links too. */
+a.user-name.name-link { text-decoration: none; }
+a.user-name.name-link:hover { color: #2563EB; text-decoration: underline; }
+a.dropdown-item { text-decoration: none; box-sizing: border-box; }

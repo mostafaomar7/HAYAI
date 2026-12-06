@@ -156,7 +156,7 @@
                     }
                     <!-- The mark sits under the name, so it does not widen the column. -->
                     <span class="name-stack">
-                      <span class="user-name">{{ doctor.name }}</span>
+                      <a class="user-name name-link" [routerLink]="['/dashboard/doctor', doctor.id]">{{ doctor.name }}</a>
                       @if (doctor.has_pin === false) {
                         <span class="pin-missing" [title]="'map_pin.no_pin_hint' | t">{{ 'map_pin.no_pin' | t }}</span>
                       }
@@ -183,6 +183,8 @@
                   </button>
                   @if (openActionMenuId === doctor.id) {
                     <div class="action-dropdown" [class.flip]="menuPos.flip" [style.top.px]="menuPos.top" [style.left.px]="menuPos.left" (click)="preventClose($event)">
+                      <a class="dropdown-item" [routerLink]="['/dashboard/doctor', doctor.id]">{{ 'doctor_page.open_profile' | t }}</a>
+                      <a class="dropdown-item" [routerLink]="['/dashboard/doctor', doctor.id]" [queryParams]="{ tab: 'papers' }">{{ 'doctor_page.open_papers' | t }}</a>
                       @if (doctor.status === 'pending') {
                         <button class="dropdown-item" *appCanManage (click)="approve(doctor.id)">{{ 'common.approve' | t }}</button>
                         <button class="dropdown-item" *appCanManage (click)="reject(doctor.id)">{{ 'common.reject' | t }}</button>

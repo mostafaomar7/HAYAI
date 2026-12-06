@@ -6,6 +6,16 @@
         <h2>{{ 'notif.history.title' | t }}</h2>
         <span class="badge">{{ 'notif.history.count' | t : { count: total() } }}</span>
       </div>
+      <a class="new-btn" routerLink="/dashboard/notification" *appCanManage>{{ 'notif.history.new' | t }}</a>
+    </div>
+
+    <div class="tabs" role="tablist">
+      @for (s of tabs; track s) {
+        <button type="button" class="tab" role="tab" [class.active]="status() === s"
+                [attr.aria-selected]="status() === s" (click)="setStatus(s)">
+          {{ ('notif.history.tab.' + (s || 'all')) | t }}
+        </button>
+      }
     </div>
 
     <div class="table-responsive">
@@ -13,17 +23,21 @@
         <thead>
           <tr>
             <th style="width:22%;">{{ 'common.title' | t }}</th>
-            <th style="width:34%;">{{ 'common.body' | t }}</th>
+            <th style="width:30%;">{{ 'common.body' | t }}</th>
             <th>{{ 'common.audience' | t }}</th>
             <th>{{ 'common.recipients' | t }}</th>
-            <th>{{ 'common.sent_at' | t }}</th>
+            <th>{{ 'notif.history.status_col' | t }}</th>
+            <th>{{ 'notif.history.when' | t }}</th>
+            <th class="action-col"></th>
           </tr>
         </thead>
         <tbody>
           @if (loading()) {
-            <tr><td colspan="5" class="text-gray" style="padding:32px 24px;">{{ 'common.loading' | t }}</td></tr>
+            <tr><td colspan="7" class="text-gray" style="padding:32px 24px;">{{ 'common.loading' | t }}</td></tr>
           } @else if (!items().length) {
-            <tr><td colspan="5" class="text-gray" style="padding:32px 24px;">{{ 'notif.history.no_broadcasts' | t }}</td></tr>
+            <tr><td colspan="7" class="text-gray" style="padding:32px 24px;">
+              {{ (status() === 'scheduled' ? 'notif.history.no_scheduled' : 'notif.history.no_broadcasts') | t }}
+            </td></tr>
           } @else {
             @for (b of items(); track b.id) {
               <tr>
@@ -41,8 +55,24 @@
                 <td>
                   <span class="audience-pill">{{ audienceLabel(b.target_audience) }}</span>
                 </td>
-                <td class="recipients-cell">{{ b.queued_recipients }}</td>
-                <td class="text-gray">{{ b.sent_at | date:'medium' }}</td>
+                <!-- A scheduled one has counted nobody yet: the audience is resolved when it goes. -->
+                <td class="recipients-cell">{{ statusOf(b) === 'sent' ? b.queued_recipients : '—' }}</td>
+                <td>
+                  <span class="status-pill" [attr.data-status]="statusOf(b)">
+                    {{ ('notif.history.status.' + statusOf(b)) | t }}
+                  </span>
+                </td>
+                <td class="text-gray when-cell">{{ whenOf(b) | cairoDate }}</td>
+                <td class="action-col">
+                  @if (statusOf(b) === 'scheduled') {
+                    <div class="row-actions" *appCanManage>
+                      <button type="button" class="row-btn" (click)="edit(b)">{{ 'common.edit' | t }}</button>
+                      <button type="button" class="row-btn danger" [disabled]="busyId() === b.id" (click)="cancel(b)">
+                        {{ 'notif.schedule.cancel_action' | t }}
+                      </button>
+                    </div>
+                  }
+                </td>
               </tr>
             }
           }
