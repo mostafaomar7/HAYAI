@@ -1,7 +1,11 @@
-# Website release `3a3470a`: deploy guide (2026-12-11)
+# Website release `97e13cf`: deploy guide (2026-12-11)
 
 Follows `31a71f1`. Same package shape. **No new environment variable is
 required.** Replace two folders and restart.
+
+**This replaces the `hayai-web-3a3470a` package sent earlier today.** Its only
+addition is the Orange short link (`/go?c=or`). If you already deployed
+`3a3470a`, deploy this one over it the same way.
 
 **If `31a71f1` (or anything older) is not deployed yet, deploy this one
 instead.** It contains everything before it. The after-deploy steps of the
@@ -19,13 +23,13 @@ separately. It is in this package, and the Node server serves it.
 
 ## 1. The package
 
-`hayai-web-3a3470a.tar.gz` (also as `.zip`, same content):
+`hayai-web-97e13cf.tar.gz` (also as `.zip`, same content):
 
 ```
 hayai-web/
   browser/     static files (now includes browser/go/)
   server/      server.mjs and its chunks
-  RELEASE      3a3470a…
+  RELEASE      97e13cf…
   DEPLOY.md    this file
 ```
 
@@ -43,7 +47,7 @@ Nothing to add. One **optional** variable is new. It goes in
 ## 3. Deploy
 
 ```bash
-cd /tmp && tar -xzf hayai-web-3a3470a.tar.gz
+cd /tmp && tar -xzf hayai-web-97e13cf.tar.gz
 
 sudo rm -rf /var/www/hayai-web.prev
 sudo cp -r /var/www/hayai-web /var/www/hayai-web.prev
@@ -66,12 +70,12 @@ run `chown`, and restart.
 
 ```bash
 S=https://hayaihealthcare.com
-cat /var/www/hayai-web/RELEASE                                          # 3a3470a…
+cat /var/www/hayai-web/RELEASE                                          # 97e13cf…
 
 # SMS landing page
-for c in vf we et; do curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "$S/go?c=$c"; done
+for c in vf we et or; do curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "$S/go?c=$c"; done
 #   302 …/go/?utm_source=vodafone&utm_medium=sms&utm_campaign=telecom_acquisition
-#   302 …/go/?utm_source=we&…      302 …/go/?utm_source=etisalat&…
+#   302 …/go/?utm_source=we&…   …etisalat&…   …orange&…
 curl -s -o /dev/null -w "%{http_code}\n" "$S/go/"                       # 200
 curl -s "$S/go/" | grep -c 'TRACKING_'                                  # 0  (placeholders replaced)
 curl -s "$S/go/" | grep -c 'GTM-5VKC5CMT'                               # 2 or more
@@ -106,15 +110,15 @@ Variables: Custom JavaScript variables are blocked on this site.
 
 ## 5. What changed
 
-**SMS campaign landing page: `85f0310`, `1a35808`**
+**SMS campaign landing page: `85f0310`, `1a35808`, `97e13cf`**
 
 - **New page `/go/`:** a page for the telecom SMS campaign (Vodafone, WE,
-  Etisalat). It has:
+  Etisalat, Orange). It has:
   - App Store and Google Play buttons that match the visitor's phone
   - a features section, WhatsApp support, and an Arabic/English switch
   - a download bar that stays at the bottom on phones
-- **Short links:** `/go?c=vf|we|et` redirect (302) to `/go/` with
-  `utm_source=vodafone|we|etisalat`, `utm_medium=sms` and
+- **Short links:** `/go?c=vf|we|et|or` redirect (302) to `/go/` with
+  `utm_source=vodafone|we|etisalat|orange`, `utm_medium=sms` and
   `utm_campaign=telecom_acquisition`. UTMs already in the link are kept.
   `/go` and `/go/index.html` also land on `/go/`.
 - **Tracking:**
@@ -152,7 +156,7 @@ requests only. Google, Meta and Clarity were blocked, so no hits were sent.
 
 | Test | Result |
 |---|---|
-| `/go?c=vf` → 302 to `/go/` with the three UTMs; `/go/` 200, `noindex, follow`, CSP with nonce | ✅ |
+| `/go?c=vf|we|et|or` → 302 to `/go/` with the three UTMs; `/go/` 200, `noindex, follow`, CSP with nonce | ✅ |
 | `/go/` on Android (Pixel 7) and iPhone 14: 14 checks each — Arabic and font, images, GTM requested, `lp_view` and page metadata in the dataLayer, consent defaults before GTM, store link per OS (Play referrer with UTMs), click tracked, English switch keeps UTMs, sticky bar, no CSP violations, no console errors | ✅ 28/28 |
 | `/go/` at 800, 1366 and 1920px: layout fits, no horizontal overflow | ✅ |
 | robots.txt: `Content-Signal` under each of the 14 groups, rest unchanged | ✅ |
