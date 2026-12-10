@@ -467,6 +467,61 @@ app.get('/', (req, res) => {
 });
 
 /* ------------------------------------------------------------------------
+ * `/go/`: the SMS campaign landing page (public/go). One static HTML file,
+ * served here rather than by express.static so it gets what every site page
+ * gets: the tracking install (consent defaults, page metadata, container),
+ * a CSP nonce on its inline scripts, and the policy itself.
+ *
+ * The SMS links are short (`/go?c=vf`). The alias is expanded into UTMs by a
+ * redirect, so the attribution cookies above and GA4's page_location both
+ * see the campaign. A Linktree-style hop off the domain is what this page
+ * replaces, so the redirect stays on it.
+ * --------------------------------------------------------------------- */
+const GO_SOURCES: Record<string, string> = {
+  vf: 'vodafone', vodafone: 'vodafone', we: 'we', et: 'etisalat', etisalat: 'etisalat', eand: 'etisalat'
+};
+const GO_CAMPAIGN = 'telecom_acquisition';
+let goTemplate: string | null | undefined;
+
+app.get(/^\/go(\/|\/index\.html)?$/i, (req, res, next) => {
+  const query = new URLSearchParams(req.url.split('?')[1] || '');
+  const source = GO_SOURCES[(query.get('c') || '').toLowerCase()];
+  if (source) {
+    query.delete('c');
+    if (!query.get('utm_source')) query.set('utm_source', source);
+    if (!query.get('utm_medium')) query.set('utm_medium', 'sms');
+    if (!query.get('utm_campaign')) query.set('utm_campaign', GO_CAMPAIGN);
+  }
+  if (source || req.path !== '/go/') {
+    const qs = query.toString();
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.redirect(302, `/go/${qs ? `?${qs}` : ''}`);
+  }
+
+  if (goTemplate === undefined) {
+    try {
+      goTemplate = readFileSync(join(browserDistFolder, 'go', 'index.html'), 'utf8');
+    } catch {
+      goTemplate = null;
+    }
+  }
+  if (!goTemplate) return next();
+
+  const nonce = randomBytes(16).toString('base64');
+  const html = withNonce(
+    goTemplate
+      .replaceAll('{{TRACKING_HEAD}}', trackingHead(res, goTemplate, 200))
+      .replaceAll('{{TRACKING_BODY}}', trackingBody(res)),
+    nonce
+  );
+  res.setHeader(CSP_HEADER, contentSecurityPolicy(nonce));
+  res.setHeader('Cache-Control', 'no-cache');
+  // A campaign page: reached from the SMS, not from search.
+  res.setHeader('X-Robots-Tag', 'noindex, follow');
+  res.type('html').send(html);
+});
+
+/* ------------------------------------------------------------------------
  * Static build output. Hashed bundles are immutable for a year; everything
  * else is revalidated so a deploy shows up immediately.
  *
