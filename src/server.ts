@@ -541,7 +541,8 @@ app.get('/', (req, res) => {
  * replaces, so the redirect stays on it.
  * --------------------------------------------------------------------- */
 const GO_SOURCES: Record<string, string> = {
-  vf: 'vodafone', vodafone: 'vodafone', we: 'we', et: 'etisalat', etisalat: 'etisalat', eand: 'etisalat'
+  vf: 'vodafone', vodafone: 'vodafone', we: 'we', et: 'etisalat', etisalat: 'etisalat', eand: 'etisalat',
+  or: 'orange', orange: 'orange'
 };
 const GO_CAMPAIGN = 'telecom_acquisition';
 let goTemplate: string | null | undefined;

@@ -31,12 +31,12 @@
 <script>
 /* ---------------------------------------------------------------
    1. ATTRIBUTION BOOTSTRAP: runs before GTM so GA4 sees clean UTMs.
-   - Short SMS aliases (?c=vf / ?c=we / ?c=et) expand to full UTMs.
+   - Short SMS aliases (?c=vf / ?c=we / ?c=et / ?c=or) expand to full UTMs.
    - First touch and last touch are kept in localStorage.
 ---------------------------------------------------------------- */
 (function () {
   var CAMPAIGN = 'telecom_acquisition';
-  var ALIAS = { vf: 'vodafone', vodafone: 'vodafone', we: 'we', et: 'etisalat', etisalat: 'etisalat', eand: 'etisalat' };
+  var ALIAS = { vf: 'vodafone', vodafone: 'vodafone', we: 'we', et: 'etisalat', etisalat: 'etisalat', eand: 'etisalat', or: 'orange', orange: 'orange' };
   var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
   var url, p;
   try { url = new URL(location.href); p = url.searchParams; } catch (e) { return; }
