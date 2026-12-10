@@ -34,6 +34,9 @@
  *                       the dashboard's map picker (pins for doctors and
  *                       clinic branches). Unset: admins type coordinates or
  *                       paste a Google Maps link instead. Public by design
+ *   CONTENT_SIGNAL      the `Content-Signal` line added to every group of
+ *                       robots.txt that has none. Default
+ *                       `search=yes, ai-input=yes, ai-train=yes`; `off` adds none
  */
 import {
   AngularNodeAppEngine,
@@ -47,6 +50,7 @@ import { join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { ATTRIBUTION_PARAMS, careCategoryOf, safePageLocation } from './app/features/site/tracking-params';
+import { htmlToMarkdown } from './app/features/site/server/html-to-markdown';
 import { Readable } from 'node:stream';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
@@ -410,6 +414,36 @@ setInterval(flushCrawlerHits, 60_000).unref();
  * --------------------------------------------------------------------- */
 const CRAWLER_FILE = /^\/(robots\.txt|llms\.txt|sitemap_index\.xml|sitemap-[a-z0-9_-]+\.xml)$/i;
 
+/**
+ * How the site's content may be used (contentsignals.org): appearing in
+ * search, being quoted in an AI answer, and training a model. All three
+ * allowed by default: the site exists to be found, and an assistant that has
+ * learned what HAYAI is will name it. A server setting rather than CMS text so
+ * the CMS's robots.txt can stay as editors wrote it; one written there wins.
+ */
+const CONTENT_SIGNAL = (() => {
+  const raw = (process.env['CONTENT_SIGNAL'] ?? 'search=yes, ai-input=yes, ai-train=yes').trim();
+  return raw.toLowerCase() === 'off' ? '' : raw.replace(/[\r\n]+/g, ' ');
+})();
+
+/**
+ * Adds the signal to every user-agent group. A crawler obeys only the group
+ * that names it most specifically, so a line under `User-agent: *` alone
+ * would not reach GPTBot, which has its own group.
+ */
+function withContentSignal(robots: string): string {
+  if (!CONTENT_SIGNAL || /^\s*content-signal\s*:/im.test(robots)) return robots;
+  const lines = robots.split(/\r?\n/);
+  const out: string[] = [];
+  lines.forEach((line, i) => {
+    out.push(line);
+    if (/^\s*user-agent\s*:/i.test(line) && !/^\s*user-agent\s*:/i.test(lines[i + 1] ?? '')) {
+      out.push(`Content-Signal: ${CONTENT_SIGNAL}`);
+    }
+  });
+  return out.join('\n');
+}
+
 app.get(CRAWLER_FILE, async (req: Request, res: Response, next: NextFunction) => {
   const file = req.path.slice(1);
   const resource: Resource = file === 'robots.txt' ? 'robots' : file === 'llms.txt' ? 'llms' : 'sitemap';
@@ -424,6 +458,7 @@ app.get(CRAWLER_FILE, async (req: Request, res: Response, next: NextFunction) =>
     res.setHeader('Cache-Control', upstream.ok ? 'public, max-age=300, s-maxage=300' : 'no-store');
     const lastModified = upstream.headers.get('last-modified');
     if (lastModified) res.setHeader('Last-Modified', lastModified);
+    if (file.toLowerCase() === 'robots.txt' && upstream.ok) return void res.send(withContentSignal(await upstream.text()));
     if (!upstream.body) return void res.end();
     Readable.fromWeb(upstream.body as import('node:stream/web').ReadableStream).pipe(res);
   } catch (err) {
@@ -458,9 +493,37 @@ function preferredLocale(req: Request): 'ar' | 'en' {
  * `/` → default locale. 302 (not 301): the choice depends on the browser's
  * Accept-Language. The x-default hreflang (built by the API) points at /ar.
  * --------------------------------------------------------------------- */
+/**
+ * RFC 8288 pointers for agents: the site's llms.txt, and the Markdown copy of
+ * this page (same URL, asked for with `Accept: text/markdown`).
+ */
+function agentLinks(path: string): string {
+  const self = path.split('?')[0] || '/';
+  return `</llms.txt>; rel="describedby"; type="text/plain", <${self}>; rel="alternate"; type="text/markdown"`;
+}
+
+/**
+ * Whether the client asked for Markdown over HTML. Browsers never list
+ * text/markdown, so an ordinary page view is never affected.
+ */
+function wantsMarkdown(req: Request): boolean {
+  let markdown = -1;
+  let html = -1;
+  for (const part of (req.get('accept') || '').toLowerCase().split(',')) {
+    const [type, ...params] = part.split(';').map(s => s.trim());
+    const qParam = params.find(p => p.startsWith('q='));
+    const q = qParam ? Number(qParam.slice(2)) : 1;
+    if (!Number.isFinite(q)) continue;
+    if (type === 'text/markdown' || type === 'text/x-markdown') markdown = Math.max(markdown, q);
+    else if (type === 'text/html') html = Math.max(html, q);
+  }
+  return markdown > 0 && markdown >= html;
+}
+
 app.get('/', (req, res) => {
   const locale = preferredLocale(req);
   const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+  res.setHeader('Link', `</llms.txt>; rel="describedby"; type="text/plain"`);
   res.setHeader('Vary', 'Accept-Language');
   res.setHeader('Cache-Control', 'private, max-age=0');
   res.redirect(302, `/${locale}${qs}`);
@@ -679,6 +742,21 @@ app.use((req, res, next) => {
       const html = response.headers.get('Content-Type')?.includes('text/html');
       if (!html) return writeResponseToNodeResponse(response, res);
 
+      if (isSite && wantsMarkdown(req)) {
+        // The same page as Markdown: no tracking install, no scripts, about a
+        // twelfth of the bytes. Not stored by shared caches (the HTML is,
+        // under the same URL) and not indexed as a second copy.
+        const rendered = await response.text();
+        res.status(response.status);
+        res.setHeader('Link', agentLinks(req.originalUrl));
+        res.vary('Accept');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('X-Robots-Tag', 'noindex');
+        const location = response.headers.get('Location');
+        if (location) res.setHeader('Location', location);
+        return void res.type('text/markdown; charset=utf-8').send(htmlToMarkdown(rendered, `${SITE_URL}${req.path}`));
+      }
+
       // Buffered so the nonce can be stamped into the markup. A page is tens
       // of kilobytes; nothing here is worth streaming.
       //
@@ -698,6 +776,10 @@ app.use((req, res, next) => {
       response.headers.forEach((v, k) => {
         if (k.toLowerCase() !== 'content-length') res.setHeader(k, v);
       });
+      if (isSite) {
+        res.setHeader('Link', agentLinks(req.originalUrl));
+        res.vary('Accept');
+      }
       const admin = isAdminShell(req.path);
       if (admin) {
         applyAdminHeaders(res, nonce);

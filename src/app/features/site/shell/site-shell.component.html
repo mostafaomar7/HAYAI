@@ -41,7 +41,7 @@
               @if (item.children?.length) {
                 <ul class="sub-list">
                   @for (child of item.children; track $index) {
-                    <li><a [attr.href]="href(child)" [attr.target]="child.target || null">{{ child.label }}</a></li>
+                    <li><a [attr.href]="href(child)" [attr.target]="child.target || null" [attr.rel]="linkRel(child)">{{ child.label }}</a></li>
                   }
                 </ul>
               }
@@ -112,7 +112,7 @@
             <p class="footer-h">{{ col.label }}</p>
             <ul>
               @for (child of col.children; track $index) {
-                <li><a [attr.href]="href(child)" [attr.target]="child.target || null">{{ child.label }}</a></li>
+                <li><a [attr.href]="href(child)" [attr.target]="child.target || null" [attr.rel]="linkRel(child)">{{ child.label }}</a></li>
               }
             </ul>
           </nav>
@@ -121,7 +121,7 @@
         <nav class="footer-col footer-flat" [attr.aria-label]="state.t('footerNav')">
           <ul>
             @for (item of footerLinks(); track $index) {
-              <li><a [attr.href]="href(item)" [attr.target]="item.target || null">{{ item.label }}</a></li>
+              <li><a [attr.href]="href(item)" [attr.target]="item.target || null" [attr.rel]="linkRel(item)">{{ item.label }}</a></li>
             }
           </ul>
         </nav>
@@ -165,11 +165,11 @@
       @if (footerColumns().length && footerLinks().length) {
         <ul class="footer-bottom-links">
           @for (item of footerLinks(); track $index) {
-            <li><a [attr.href]="href(item)" [attr.target]="item.target || null">{{ item.label }}</a></li>
+            <li><a [attr.href]="href(item)" [attr.target]="item.target || null" [attr.rel]="linkRel(item)">{{ item.label }}</a></li>
           }
         </ul>
       } @else if (!footerLinks().length && state.privacyUrl()) {
-        <a [attr.href]="state.privacyUrl()">{{ state.t('privacyPolicy') }}</a>
+        <a [attr.href]="state.privacyUrl()" rel="privacy-policy">{{ state.t('privacyPolicy') }}</a>
       }
     </div>
   </footer>

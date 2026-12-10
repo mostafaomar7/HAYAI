@@ -105,7 +105,7 @@ export function buildJsonLd(
   const site = Array.isArray(siteSchema) ? siteSchema : [];
   if (!schemaScript) {
     if (!site.length) return null;
-    return JSON.stringify({ '@context': 'https://schema.org', '@graph': site.map(stripContext) });
+    return JSON.stringify({ '@context': 'https://schema.org', '@graph': site.map(stripContext).map(withOrganizationType) });
   }
   let parsed: any;
   try {
@@ -130,8 +130,23 @@ export function buildJsonLd(
     if (t === 'Organization' || t === 'MedicalOrganization') return !hasOrg;
     return false;
   });
-  if (!missing.length) return schemaScript;
-  return JSON.stringify({ '@context': 'https://schema.org', '@graph': [...missing.map(stripContext), ...graph.map(stripContext)] });
+  const needsType = graph.some(node => node?.['@type'] === 'MedicalOrganization');
+  if (!missing.length && !needsType) return schemaScript;
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [...missing.map(stripContext), ...graph.map(stripContext)].map(withOrganizationType)
+  });
+}
+
+/**
+ * `MedicalOrganization` is an `Organization` to schema.org, but not to every
+ * reader: agent-readiness checkers and some AI crawlers look for the literal
+ * `Organization` type and report the business as undescribed. Naming both is
+ * valid JSON-LD and costs nothing.
+ */
+function withOrganizationType(node: Dict): Dict {
+  if (node?.['@type'] !== 'MedicalOrganization') return node;
+  return { ...node, '@type': ['MedicalOrganization', 'Organization'] };
 }
 
 function stripContext(node: Dict): Dict {

@@ -194,6 +194,20 @@ export class SiteShellComponent implements OnDestroy {
     return hrefOf(item);
   }
 
+  /**
+   * The standard link relation for a legal page, so a crawler or an AI agent
+   * can recognise it whatever its slug: ours are Arabic, and the terms live on
+   * the API's host, so neither the path nor the label says "terms" in English.
+   */
+  protected linkRel(item: MenuItem): string | null {
+    const text = `${hrefOf(item)} ${item.label ?? ''}`;
+    let decoded = text;
+    try { decoded = decodeURIComponent(text); } catch { /* keep the raw text */ }
+    if (/terms|conditions|الشروط|الأحكام/i.test(decoded)) return 'terms-of-service';
+    if (/privacy|الخصوصية/i.test(decoded)) return 'privacy-policy';
+    return null;
+  }
+
   /** A profile link's platform name instead of its raw URL. */
   protected socialName(url: string): string {
     const known: [RegExp, string][] = [
