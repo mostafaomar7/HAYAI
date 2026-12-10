@@ -228,6 +228,58 @@ footer{padding:30px var(--pad) 120px;margin-top:30px;border-top:1px solid var(--
 .sticky .badge{min-height:50px}
 .sticky .badge img{height:40px}
 .sticky .badge.play img{height:42px}
+
+/* ---------- Tablet ---------- */
+@media (min-width:600px){
+  :root{--pad:36px}
+  .page{max-width:760px}
+  .stores{max-width:440px}
+  .card{flex-basis:46%}
+  .phones{max-width:520px;margin-inline:auto}
+}
+
+/* ---------- Laptop and desktop: full width, two columns ---------- */
+@media (min-width:1000px){
+  :root{--pad:max(40px,calc((100vw - 1160px) / 2))}
+  body{background:#fff}
+  .page{max-width:none;box-shadow:none}
+  .top{padding-top:22px}
+  .logo img{height:40px}
+
+  .hero{display:grid;grid-template-columns:minmax(0,1fr) 440px;column-gap:64px;align-items:start;padding-top:36px;padding-bottom:24px}
+  .hero>*{grid-column:1}
+  .hero .eyebrow{justify-self:start}
+  .hero .phones{grid-column:2;grid-row:1 / span 7;margin:0;max-width:none;height:470px}
+  .phone.front{width:240px;height:460px}
+  .phone.back{width:215px;height:410px;top:30px}
+  h1{font-size:52px;margin-top:20px}
+  .sub{font-size:19px;max-width:560px}
+  .proof{max-width:560px}
+
+  section{padding-top:56px}
+  h2{font-size:30px}
+  .lead{font-size:16px}
+  .rail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible;margin:0;padding:4px 0 0}
+  .card{flex:none}
+  .shot{height:300px;padding:18px 20px 0}
+  .dots,.swipe{display:none}
+  .note{max-width:760px}
+
+  .download{display:grid;grid-template-columns:minmax(0,1fr) 440px;column-gap:48px;align-items:center;margin-top:56px;padding:40px 48px}
+  .download>*{grid-column:1}
+  .download .stores{grid-column:2;grid-row:1 / span 3;max-width:none}
+  .download h2{font-size:32px}
+
+  .support{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:32px;align-items:center;margin-top:32px;padding:24px 28px}
+  .support>*{grid-column:1}
+  .support .wa-btn{grid-column:2;grid-row:1 / span 2;padding:8px 24px}
+  .support p{margin-bottom:0}
+
+  .soc{max-width:600px}
+  .help{flex-direction:row;flex-wrap:wrap;gap:8px 32px}
+  footer{padding-bottom:40px}
+  .sticky{display:none}
+}
 </style>
 </head>
 <body data-page-type="campaign_landing">
@@ -278,7 +330,7 @@ footer{padding:30px var(--pad) 120px;margin-top:30px;border-top:1px solid var(--
     <!-- FEATURES / PRODUCT PROOF -->
     <section id="features" aria-labelledby="f-title">
       <h2 id="f-title" data-i18n="fTitle">إيه اللي هتلاقيه جوه حياي؟</h2>
-      <p class="lead" data-i18n="fLead">شاشات حقيقية من التطبيق. اسحب عشان تشوف أكتر.</p>
+      <p class="lead" data-i18n="fLead" data-html>شاشات حقيقية من التطبيق.<span class="swipe"> اسحب عشان تشوف أكتر.</span></p>
       <div class="rail" id="rail" tabindex="0" aria-label="مميزات حياي" data-i18n-aria="fAria">
         <article class="card">
           <div class="shot"><img loading="lazy" data-swap="file-ar" src="assets/screens/file-ar-300.webp" srcset="assets/screens/file-ar-300.webp 300w, assets/screens/file-ar-600.webp 600w" sizes="280px" width="300" height="652" alt="شاشة الملف الطبي في تطبيق حياي" data-i18n-alt="altF1"></div>
@@ -407,7 +459,7 @@ footer{padding:30px var(--pad) 120px;margin-top:30px;border-top:1px solid var(--
       stat1: 'AI assistants', stat2: 'Share your file with your doctor, revoke any time', stat3: 'Founded by a critical-care doctor',
       heroCap: 'Answers based on your file. Not a diagnosis.',
       altHero: 'Screens from the HAYAI app',
-      fTitle: 'What you get inside HAYAI', fLead: 'Real screens from the app. Swipe to see more.', fAria: 'HAYAI features',
+      fTitle: 'What you get inside HAYAI', fLead: 'Real screens from the app.<span class="swipe"> Swipe to see more.</span>', fAria: 'HAYAI features',
       f1t: 'Your medical file, in your pocket', f1d: 'Summary, history, medicines, lab and scan results, and your children\'s records. Show your doctor with a QR code.',
       f2t: '8 AI assistants on your side', f2d: 'Review lab and scan results, check drug interactions and follow your child\'s health, with answers based on your file.',
       f3t: 'Sugar and pressure at a glance', f3d: 'Log your readings and see clear charts by day, week and month.',
