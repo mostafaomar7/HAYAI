@@ -1,11 +1,17 @@
-# Website release `97e13cf`: deploy guide (2026-12-11)
+# Website release `dfe67c4`: deploy guide (2026-12-12)
 
 Follows `31a71f1`. Same package shape. **No new environment variable is
 required.** Replace two folders and restart.
 
-**This replaces the `hayai-web-3a3470a` package sent earlier today.** Its only
-addition is the Orange short link (`/go?c=or`). If you already deployed
-`3a3470a`, deploy this one over it the same way.
+**This replaces the `hayai-web-3a3470a` and `hayai-web-97e13cf` packages sent
+earlier.** It has everything they had, plus the doctor papers screen for the
+2026-12-09 backend contract (section 5). If you already deployed one of
+them, deploy this one over it the same way.
+
+**Before you deploy: the 2026-12-09 papers contract must be live** (several
+files per paper, the clinic licence). It was live on production when this
+package was tested. Without it, the papers card still works, one file per
+paper, but adding files fails.
 
 **If `31a71f1` (or anything older) is not deployed yet, deploy this one
 instead.** It contains everything before it. The after-deploy steps of the
@@ -17,19 +23,19 @@ in front. It is not a folder of static files, so never put it in
 `public_html`. That includes the new `/go/` page: **do not** upload it
 separately. It is in this package, and the Node server serves it.
 
-**Public site only.** The dashboard does not change.
+**Public site and dashboard.** On the dashboard, only the doctor page changes.
 
 ---
 
 ## 1. The package
 
-`hayai-web-97e13cf.tar.gz` (also as `.zip`, same content):
+`hayai-web-dfe67c4.tar.gz` (also as `.zip`, same content):
 
 ```
 hayai-web/
   browser/     static files (now includes browser/go/)
   server/      server.mjs and its chunks
-  RELEASE      97e13cf…
+  RELEASE      dfe67c4…
   DEPLOY.md    this file
 ```
 
@@ -47,7 +53,7 @@ Nothing to add. One **optional** variable is new. It goes in
 ## 3. Deploy
 
 ```bash
-cd /tmp && tar -xzf hayai-web-97e13cf.tar.gz
+cd /tmp && tar -xzf hayai-web-dfe67c4.tar.gz
 
 sudo rm -rf /var/www/hayai-web.prev
 sudo cp -r /var/www/hayai-web /var/www/hayai-web.prev
@@ -70,7 +76,7 @@ run `chown`, and restart.
 
 ```bash
 S=https://hayaihealthcare.com
-cat /var/www/hayai-web/RELEASE                                          # 97e13cf…
+cat /var/www/hayai-web/RELEASE                                          # dfe67c4…
 
 # SMS landing page
 for c in vf we et or; do curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" "$S/go?c=$c"; done
@@ -82,7 +88,7 @@ curl -s "$S/go/" | grep -c 'GTM-5VKC5CMT'                               # 2 or m
 curl -sI "$S/go/" | grep -i 'x-robots-tag'                              # noindex, follow
 
 # Agent readiness
-curl -s "$S/robots.txt" | grep -c '^Content-Signal:'                    # one per User-agent group (14 today)
+curl -s "$S/robots.txt" | grep -c '^Content-Signal:'                    # one per User-agent group (13 today)
 curl -sI "$S/ar" | grep -i '^link:'                                     # </llms.txt>; rel="describedby"… </ar>; rel="alternate"; type="text/markdown"
 curl -s -H 'Accept: text/markdown' "$S/ar" | head -3                    # ---  /  title: "حياي | …"
 curl -sI -H 'Accept: text/markdown' "$S/ar" | grep -iE 'content-type|x-robots'   # text/markdown; noindex
@@ -103,6 +109,11 @@ ignores `Vary`.
 2. **On a laptop,** open the same link. The page uses the full width (two
    columns, no sticky bottom bar).
 3. **No CSP errors** in the console on `/go/` and `/ar`.
+4. **Dashboard → Doctors → a doctor → Papers:**
+   - Four cards: syndicate card, certificates, national ID, and clinic licence (marked optional).
+   - Each card shows a count like "1 / 10", and every file is listed.
+   - The header shows the doctor's name and specialty, not `[object Object]`.
+   - To test adding files, use a test doctor only: add two images to Certificates in one go. Both appear, and the count goes up by two. Then delete them.
 
 **After deploy (marketing):** they add the GTM tags for the `lp_*` events
 themselves (their deploy note, step 3). Variables must be Data Layer
@@ -149,19 +160,48 @@ Variables: Custom JavaScript variables are blocked on this site.
 - **JSON-LD:** the `MedicalOrganization` node is also typed `Organization`.
 - **Footer:** the terms link gets `rel="terms-of-service"` and the privacy link `rel="privacy-policy"`.
 
+**Doctor papers, several files per paper: `dfe67c4`** (backend contract 2026-12-09)
+
+- **Four paper types:** syndicate card (2 files), certificates (10), national ID (2), and clinic licence (2).
+  - The clinic licence is marked optional and is never counted as missing.
+- **Each file is listed on its own,** with its own:
+  - preview (or a PDF tile)
+  - status and source
+  - Open / Download / Verify / Reject / Back to review / Delete (same endpoints, the file's `id`)
+- **Count against the limit** ("3 / 10"). A full type disables "Add files".
+- **Add files:**
+  - Several files are sent in one request: `files[]`, `mode=add`, and `status` (default `verified`).
+  - The 201 slot is swapped in place.
+  - Wrong types and files over 10 MB are refused before sending. Nothing past the type's room is sent.
+  - A 422 under `files` or `files.N` shows under the picker.
+- **"Replace the current file?" is gone:** adding never replaces.
+- **Overview:** the papers tile also shows `documents.files`.
+- **Doctor header fixes:**
+  - The name is read from `full_name`. It was blank.
+  - Specialty, subspecialty and role are read from their objects' `name`. They printed `[object Object]`.
+
 ## 6. Acceptance results (before release)
 
-Run on this package, on a local server, against production data, using GET
-requests only. Google, Meta and Clarity were blocked, so no hits were sent.
+Run on this package, on a local server, against production data. Google,
+Meta and Clarity were blocked, so no hits were sent. On the dashboard,
+**every write was intercepted** and answered locally: no file was uploaded,
+reviewed or deleted on production.
 
 | Test | Result |
 |---|---|
 | `/go?c=vf|we|et|or` → 302 to `/go/` with the three UTMs; `/go/` 200, `noindex, follow`, CSP with nonce | ✅ |
 | `/go/` on Android (Pixel 7) and iPhone 14: 14 checks each — Arabic and font, images, GTM requested, `lp_view` and page metadata in the dataLayer, consent defaults before GTM, store link per OS (Play referrer with UTMs), click tracked, English switch keeps UTMs, sticky bar, no CSP violations, no console errors | ✅ 28/28 |
 | `/go/` at 800, 1366 and 1920px: layout fits, no horizontal overflow | ✅ |
-| robots.txt: `Content-Signal` under each of the 14 groups, rest unchanged | ✅ |
+| robots.txt: `Content-Signal` under each of the 13 groups, rest unchanged | ✅ |
 | `/ar` HTML: `Link` and `Vary: Accept` headers, `["MedicalOrganization","Organization"]`, `rel="terms-of-service"` and `rel="privacy-policy"` | ✅ |
 | `/ar` and `/en` with `Accept: text/markdown`: 200, Markdown, `no-store`, `noindex` (14 KB / 10 KB) | ✅ |
 | A browser `Accept` header still gets HTML; unknown page → 404 for both | ✅ |
 | `/ar` and `/en` in Chrome: no console or CSP errors | ✅ |
 | `llms.txt` and `sitemap_index.xml`: 200 | ✅ |
+| Papers, production doctor: 4 slots in order, counts match `max_files`, every file listed, only the clinic licence optional, no Replace button | ✅ |
+| Papers, several files: own badge per file, rejection reason under its file, PDF tile, a full type disables Add files | ✅ |
+| Verify one file → `PATCH …/documents/{that id}`; delete one → `DELETE …/documents/{that id}`; the others stay | ✅ |
+| Add 3 files (+ a `.txt`): the `.txt` refused by name; one POST with `files[]` ×3, `mode=add`, `status=verified`, no `file` field; slot swapped from the 201 | ✅ |
+| Picking more than the room keeps only what fits; 422 `files` and `files.1` shown under the picker | ✅ |
+| Header: name and "النساء والتوليد · استشاري" shown; Overview tile shows the file count | ✅ |
+| Doctor page at 390px: no card overflows; no CSP violations, no console errors (Arabic and English) | ✅ 31/31 per language |
