@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  DOCTOR_DOCUMENT_TYPES,
+  REQUIRED_DOCUMENT_TYPES,
   DoctorDetails as DoctorDetailsModel,
   DoctorOverview,
   DoctorProfileService
@@ -60,10 +60,12 @@ export class DoctorDetails {
   papersUploaded = computed(() => {
     const o = this.overview();
     if (o) return o.documents.uploaded;
+    // Required types with a file: several certificates are one paper, and the
+    // optional clinic licence is not counted.
     const docs = this.doctor()?.verification_documents ?? [];
-    return new Set(docs.map(d => d.document_type)).size;
+    return new Set(docs.map(d => d.document_type).filter(t => REQUIRED_DOCUMENT_TYPES.includes(t))).size;
   });
-  readonly papersRequired = DOCTOR_DOCUMENT_TYPES.length;
+  readonly papersRequired = REQUIRED_DOCUMENT_TYPES.length;
 
   /** Statuses in a fixed order, then any the server added (a legacy `accepted`). */
   byStatus = computed(() => {
@@ -138,6 +140,29 @@ export class DoctorDetails {
     return (this.overview()?.documents.missing ?? []).map(t => this.typeLabel(t)).join('، ');
   }
 
+  /**
+   * Specialty · subspecialty · role, as text. The API sends each as an object
+   * (`{ id, code, name, name_ar, name_en }`, `name` in the request's language),
+   * older answers as a plain string; printing the object gave "[object Object]".
+   * A subspecialty named like its specialty ("general") is said once.
+   */
+  /** `GET admin/doctors/{id}` names the doctor in `full_name` (and `user.name`), not `name`. */
+  displayName = computed(() => {
+    const d = this.doctor() as (DoctorDetailsModel & { full_name?: string | null; user?: { name?: string | null } | null }) | null;
+    return (d?.name || d?.full_name || d?.user?.name || '').trim();
+  });
+
+  profileLine = computed(() => {
+    const d = this.doctor();
+    if (!d) return [];
+    const parts: string[] = [];
+    for (const v of [d.specialty, d.subspecialty, d.role] as unknown[]) {
+      const text = nameOf(v);
+      if (text && !parts.includes(text)) parts.push(text);
+    }
+    return parts;
+  });
+
   initials(name?: string | null): string {
     const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return '?';
@@ -152,4 +177,15 @@ export class DoctorDetails {
       d.user_id ? {} : { queryParams: { id_type: 'doctor' } }
     );
   }
+}
+
+/** A lookup's display name, whether the API sent a string or `{ name, … }`. */
+function nameOf(v: unknown): string {
+  if (typeof v === 'string') return v.trim();
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    const name = o['name'] ?? o['name_en'] ?? o['name_ar'];
+    return typeof name === 'string' ? name.trim() : '';
+  }
+  return '';
 }

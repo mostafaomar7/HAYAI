@@ -14,14 +14,14 @@
         @if (d.profile_image) {
           <img class="doc-avatar" [src]="d.profile_image" alt="">
         } @else {
-          <span class="doc-avatar initials">{{ initials(d.name) }}</span>
+          <span class="doc-avatar initials">{{ initials(displayName()) }}</span>
         }
         <div class="doc-name">
-          <h1>{{ d.name }}</h1>
+          <h1>{{ displayName() }}</h1>
           <div class="doc-line">
-            @if (d.specialty) { <span>{{ d.specialty }}</span> }
-            @if (d.subspecialty) { <span>· {{ d.subspecialty }}</span> }
-            @if (d.role) { <span>· {{ d.role }}</span> }
+            @for (part of profileLine(); track $index) {
+              <span>{{ $index ? '· ' : '' }}{{ part }}</span>
+            }
           </div>
           <div class="doc-badges">
             <span class="status-badge" [attr.data-status]="d.status" [title]="d.rejection_reason || ''">{{ approvalLabel() | t }}</span>
@@ -89,6 +89,7 @@
               <div class="stat-sub">
                 {{ 'doctor_page.ov.verified' | t : { count: o.documents.verified } }}
                 @if (o.documents.missing.length) { · {{ 'doctor_page.ov.missing' | t : { list: missingLabel() } }} }
+                @if (o.documents.files) { · {{ 'doctor_page.ov.files' | t : { count: o.documents.files } }} }
               </div>
             </button>
           </div>

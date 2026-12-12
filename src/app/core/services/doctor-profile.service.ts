@@ -5,14 +5,16 @@ import { ApiService, PagedResult } from './api.service';
 import { DoctorItem } from './users.service';
 
 /**
- * One doctor, CRM style — backend contract of 2026-12-06.
+ * One doctor, CRM style — backend contract of 2026-12-06; papers as of
+ * 2026-12-09 (several files per paper, and the optional clinic licence).
  *
  * Reading needs `doctors.view`; saving, reviewing or deleting a paper needs
  * `doctors.manage`.
  */
 
-export type DoctorDocumentType = 'syndicate_card' | 'certificates' | 'national_id';
-export const DOCTOR_DOCUMENT_TYPES: DoctorDocumentType[] = ['syndicate_card', 'certificates', 'national_id'];
+export type DoctorDocumentType = 'syndicate_card' | 'certificates' | 'national_id' | 'clinic_license';
+/** The papers a doctor needs for approval. The clinic licence is optional. */
+export const REQUIRED_DOCUMENT_TYPES: DoctorDocumentType[] = ['syndicate_card', 'certificates', 'national_id'];
 export type DoctorDocumentStatus = 'pending' | 'verified' | 'rejected';
 
 export interface DoctorDocument {
@@ -35,11 +37,36 @@ export interface DoctorDocument {
   uploaded_at: string | null;
 }
 
-/** Always three, in this order; `document` is null until one is uploaded. */
+/**
+ * One paper type: syndicate card, certificates, national ID, clinic licence,
+ * in that order. `documents` is every file of the type, oldest first, and is
+ * empty until one is uploaded.
+ */
 export interface DoctorDocumentSlot {
   document_type: DoctorDocumentType;
   document_type_label: string;
-  document: DoctorDocument | null;
+  /** Needed for approval. False for the clinic licence. */
+  required?: boolean;
+  /** How many files the type takes. The server enforces it too. */
+  max_files?: number;
+  documents?: DoctorDocument[];
+  /** The newest file. The API keeps it for older builds only: read `documents`. */
+  document?: DoctorDocument | null;
+}
+
+/** A slot's files, also from an API that still sends only `document`. */
+export function slotFiles(slot: DoctorDocumentSlot): DoctorDocument[] {
+  if (Array.isArray(slot.documents)) return slot.documents;
+  return slot.document ? [slot.document] : [];
+}
+
+/** A slot's limit: one file when an older API does not say. */
+export function slotMax(slot: DoctorDocumentSlot): number {
+  return slot.max_files && slot.max_files > 0 ? slot.max_files : 1;
+}
+
+export function slotRequired(slot: DoctorDocumentSlot): boolean {
+  return slot.required ?? REQUIRED_DOCUMENT_TYPES.includes(slot.document_type);
 }
 
 export interface DoctorDetails extends DoctorItem {
@@ -90,7 +117,11 @@ export interface DoctorOverview {
   };
   patients: { total: number; managed_patients: number };
   bookings: { upcoming: number; next: DoctorRequestRow | null };
-  documents: { required: number; uploaded: number; verified: number; missing: DoctorDocumentType[] };
+  /**
+   * Paper types, over the required ones: `uploaded` has a file, `verified` has
+   * every file verified. `files` counts every file, of every type.
+   */
+  documents: { required: number; uploaded: number; verified: number; missing: DoctorDocumentType[]; files?: number };
   recent_requests: DoctorRequestRow[];
 }
 
@@ -127,8 +158,9 @@ export interface DoctorPatientRow {
 
 export interface SaveDocumentRequest {
   document_type: DoctorDocumentType;
-  file: File;
-  /** Default `verified`: the admin saves what they checked. */
+  /** Added to the files already saved: nothing is replaced. */
+  files: File[];
+  /** Default `verified`: the admin saves what they checked. Applies to every file sent. */
   status?: DoctorDocumentStatus;
   rejection_reason?: string;
 }
@@ -157,14 +189,19 @@ export class DoctorProfileService {
     return this.api.get<DoctorDocumentSlot[]>(`/admin/doctors/${id}/documents`);
   }
 
-  /** Saving a type again replaces its file. Never touches the doctor's approval. */
-  saveDocument(id: number, req: SaveDocumentRequest): Observable<DoctorDocument> {
+  /**
+   * Adds files to a paper type and answers with the whole slot. Never touches
+   * the doctor's approval. A type over its limit is a 422 under `files`; a bad
+   * file is a 422 under `files.0`, `files.1`…
+   */
+  saveDocuments(id: number, req: SaveDocumentRequest): Observable<DoctorDocumentSlot> {
     const form = new FormData();
     form.append('document_type', req.document_type);
-    form.append('file', req.file, req.file.name);
+    form.append('mode', 'add');
+    for (const file of req.files) form.append('files[]', file, file.name);
     if (req.status) form.append('status', req.status);
     if (req.rejection_reason) form.append('rejection_reason', req.rejection_reason);
-    return this.api.postMultipart<DoctorDocument>(`/admin/doctors/${id}/documents`, form);
+    return this.api.postMultipart<DoctorDocumentSlot>(`/admin/doctors/${id}/documents`, form);
   }
 
   /** Rejecting without a reason is a 422 under `rejection_reason`. */
