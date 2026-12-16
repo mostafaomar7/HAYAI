@@ -40,6 +40,17 @@ export const MENU_ITEMS: MenuItem[] = [
       { id: 'LoyaltySettings', label: 'menu.loyalty.settings', route: '/dashboard/loyalty/settings', area: 'loyalty' },
     ]
   },
+  // HAYAI Doctors (2026-12-09). Coordination has its own area, so a
+  // coordinator can be given the queue without the specialty setup.
+  {
+    id: 'HayaiDoctors', label: 'menu.hd', iconName: 'users', route: '', roles: ['admin'], hasDropdown: true,
+    children: [
+      { id: 'HdSpecialties', label: 'menu.hd.specialties', route: '/dashboard/hayai-doctors/specialties', area: 'hayai_doctors' },
+      { id: 'HdApplications', label: 'menu.hd.applications', route: '/dashboard/hayai-doctors/applications', area: 'hayai_doctors' },
+      { id: 'HdMembers', label: 'menu.hd.members', route: '/dashboard/hayai-doctors/members', area: 'hayai_doctors' },
+      { id: 'HdCoordination', label: 'menu.hd.coordination', route: '/dashboard/hayai-doctors/coordination', area: 'hayai_doctors_coordination' },
+    ]
+  },
   { id: 'PlansManagements', label: 'menu.plans', iconName: 'plans', route: '/dashboard/plans', area: 'subscriptions', roles: ['admin'] },
   { id: 'SendNotifications', label: 'menu.send_notifications', iconName: 'notifications', route: '/dashboard/notification', area: 'notifications', roles: ['admin'] },
   { id: 'NotificationHistory', label: 'menu.notification_history', iconName: 'notifications', route: '/dashboard/notification/history', area: 'notifications', roles: ['admin'] },

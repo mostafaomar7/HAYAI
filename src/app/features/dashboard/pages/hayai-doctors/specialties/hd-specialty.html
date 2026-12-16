@@ -1,0 +1,442 @@
+<div class="page-container">
+  <a class="crumb" routerLink="/dashboard/hayai-doctors/specialties">{{ back() }} {{ 'hd.sp.title' | t }}</a>
+
+  @if (loading()) {
+    <div class="card"><div class="card-body table-hint">{{ 'common.loading' | t }}</div></div>
+  } @else if (failed() || !sp()) {
+    <div class="card"><div class="card-body table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></div></div>
+  } @else {
+    @let s = sp()!;
+    @let f = form()!;
+    <div class="card">
+      <div class="card-head">
+        <div class="head-line">
+          @if (s.icon_url) { <img class="icon-thumb" style="width:52px;height:52px" [src]="s.icon_url" alt="" /> }
+          @else { <span class="icon-thumb empty" style="width:52px;height:52px">◇</span> }
+          <div>
+            <h2>{{ pick(s) }}</h2>
+            <span class="sub mono-key" dir="ltr">{{ s.key }}</span>
+            <div class="counts" style="margin-top:4px">
+              <span>{{ 'hd.sp.members' | t }} <strong>{{ s.active_members_count }}</strong></span>
+              <span>{{ 'hd.sp.open_applications' | t }} <strong>{{ s.open_applications_count }}</strong></span>
+              <span>{{ 'hd.sp.open_requests' | t }} <strong>{{ s.open_requests_count }}</strong></span>
+            </div>
+          </div>
+        </div>
+        <div class="actions-area" style="flex-direction:column;align-items:flex-start;gap:6px">
+          @for (sw of switches; track sw) {
+            <label class="switch" [class.readonly]="!canManage()">
+              <input type="checkbox" [attr.data-sw]="sw" [checked]="s[sw]" [disabled]="busySwitch() === sw || !canManage()"
+                     (change)="toggle(sw, $any($event.target))" />
+              {{ 'hd.sp.sw.' + sw | t }}
+            </label>
+          }
+        </div>
+      </div>
+
+      <div class="tabs">
+        @for (t of ['general', 'eligibility', 'capabilities', 'placements', 'teams', 'invitations']; track t) {
+          <button type="button" class="tab" [attr.data-tab]="t" [class.active]="tab() === t" (click)="setTab($any(t))">{{ 'hd.sp.tab.' + t | t }}</button>
+        }
+      </div>
+
+      <!-- ============================================================ general -->
+      @if (tab() === 'general') {
+        <div class="section">
+          <div class="section-head"><h3>{{ 'hd.sp.icon' | t }}</h3></div>
+          <div class="head-line">
+            @if (s.icon_url) { <img class="icon-thumb" style="width:72px;height:72px" [src]="s.icon_url" alt="" /> }
+            @else { <span class="icon-thumb empty" style="width:72px;height:72px">◇</span> }
+            @if (canManage()) {
+              <label class="btn-secondary upload-btn" [class.disabled]="iconBusy()">
+                {{ (iconBusy() ? 'common.saving' : (s.icon_url ? 'hd.sp.icon_replace' : 'hd.sp.icon_upload')) | t }}
+                <input type="file" hidden accept="image/png,image/jpeg,image/webp" [disabled]="iconBusy()" (change)="onIcon($any($event.target))" />
+              </label>
+              @if (s.icon_url) { <button class="link-btn danger" [disabled]="iconBusy()" (click)="removeIcon()">{{ 'common.remove' | t }}</button> }
+            }
+            <span class="hint">{{ 'hd.sp.icon_hint' | t }}</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>{{ 'hd.sp.names' | t }}</h3>
+          <div class="two-col">
+            @for (k of ['name_en', 'name_ar', 'team_name_en', 'team_name_ar']; track k) {
+              <div class="form-group">
+                <label>{{ 'hd.sp.f.' + k | t }} @if (k.startsWith('name_')) { <span class="req">*</span> }</label>
+                <input type="text" maxlength="150" [attr.dir]="k.endsWith('_ar') ? 'rtl' : 'ltr'" [attr.data-f]="k" [readonly]="!canManage()"
+                       [value]="text(k)" (input)="setText($any(k), $any($event.target).value)" />
+                @if (err(k); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>{{ 'hd.sp.texts' | t }}</h3>
+          <div class="two-col">
+            @for (k of ['description_en', 'description_ar', 'free_initial_service_en', 'free_initial_service_ar', 'paid_follow_up_en', 'paid_follow_up_ar']; track k) {
+              <div class="form-group">
+                <label>{{ 'hd.sp.f.' + k | t }}</label>
+                <textarea rows="3" [attr.dir]="k.endsWith('_ar') ? 'rtl' : 'ltr'" [attr.data-f]="k" [readonly]="!canManage()"
+                          [value]="text(k)" (input)="setText($any(k), $any($event.target).value)"></textarea>
+                @if (err(k); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="section">
+          <h3>{{ 'hd.sp.operation' | t }}</h3>
+          <div class="three-col">
+            <div class="form-group">
+              <label>{{ 'hd.sp.f.sort_order' | t }}</label>
+              <input type="number" min="0" max="10000" dir="ltr" data-f="sort_order" [readonly]="!canManage()" [value]="f.sort_order" (input)="setField('sort_order', $any($event.target).value)" />
+              @if (err('sort_order'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.sp.f.slot_minutes' | t }}</label>
+              <input type="number" min="5" max="240" dir="ltr" data-f="slot_minutes" [readonly]="!canManage()" [value]="f.slot_minutes" (input)="setField('slot_minutes', $any($event.target).value)" />
+              @if (err('slot_minutes'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.sp.later_phase' | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.sp.f.buffer_minutes' | t }}</label>
+              <input type="number" min="0" max="120" dir="ltr" data-f="buffer_minutes" [readonly]="!canManage()" [value]="f.buffer_minutes" (input)="setField('buffer_minutes', $any($event.target).value)" />
+              @if (err('buffer_minutes'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.sp.later_phase' | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.sp.f.doctor_share_percent' | t }}</label>
+              <input type="number" min="0" max="100" dir="ltr" data-f="doctor_share_percent" [readonly]="!canManage()" [value]="f.doctor_share_percent" (input)="setField('doctor_share_percent', $any($event.target).value)" />
+              @if (err('doctor_share_percent'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.sp.later_phase' | t }}</span> }
+            </div>
+          </div>
+          <label class="checkbox" style="margin-top:8px">
+            <input type="checkbox" data-f="monitoring_staffed" [disabled]="!canManage()" [checked]="f.monitoring_staffed" (change)="setMonitoring($any($event.target).checked)" />
+            {{ 'hd.sp.f.monitoring_staffed' | t }}
+          </label>
+          <span class="hint">{{ 'hd.sp.monitoring_hint' | t }}</span>
+        </div>
+
+        <div class="section">
+          <h3>{{ 'hd.sp.terms' | t }}</h3>
+          <div class="form-group" style="max-width:260px">
+            <label>{{ 'hd.sp.f.terms_version' | t }}</label>
+            <input type="text" dir="ltr" maxlength="50" data-f="terms_version" [readonly]="!canManage()" [value]="f.texts.terms_version" (input)="setText('terms_version', $any($event.target).value)" />
+            @if (err('terms_version'); as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+          <div class="two-col">
+            @for (k of ['terms_en', 'terms_ar']; track k) {
+              <div class="form-group">
+                <label>{{ 'hd.sp.f.' + k | t }}</label>
+                <textarea rows="5" [attr.dir]="k.endsWith('_ar') ? 'rtl' : 'ltr'" [readonly]="!canManage()"
+                          [value]="text(k)" (input)="setText($any(k), $any($event.target).value)"></textarea>
+                @if (err(k); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- ======================================================= eligibility -->
+      @if (tab() === 'eligibility') {
+        <div class="section">
+          <h3>{{ 'hd.sp.f.eligible_user_types' | t }}</h3>
+          <div class="chips">
+            @for (u of list('eligible_user_types'); track u.key) {
+              <label class="checkbox" style="margin:0 12px 0 0">
+                <input type="checkbox" [disabled]="!canManage()" [checked]="f.eligible_user_types.includes(u.key)" (change)="toggleIn('eligible_user_types', u.key, $any($event.target).checked)" />
+                {{ pick(u) }}
+              </label>
+            }
+          </div>
+          <span class="hint">{{ 'hd.sp.empty_any' | t }}</span>
+          @if (err('eligible_user_types'); as e) { <span class="field-error">{{ e | t }}</span> }
+        </div>
+
+        <div class="section">
+          <h3>{{ 'hd.sp.f.eligible_specialty_codes' | t }}</h3>
+          <div class="chips" style="margin-bottom:8px">
+            @for (c of f.eligible_specialty_codes; track c) {
+              <span class="chip-x" dir="ltr">{{ c }} @if (canManage()) { <button type="button" (click)="removeCode(c)" aria-label="remove">×</button> }</span>
+            } @empty { <span class="hint">{{ 'hd.sp.any_specialty' | t }}</span> }
+          </div>
+          @if (canManage()) {
+            <div class="inline-pair" style="display:flex;gap:8px">
+              <input type="text" dir="ltr" class="mono-key" data-f="code_draft" style="max-width:280px;padding:7px 10px;border:1px solid #E5E7EB;border-radius:8px"
+                     [placeholder]="'hd.sp.code_placeholder' | t" [value]="codeDraft()" (input)="codeDraft.set($any($event.target).value)" (keydown.enter)="addCode()" />
+              <button class="btn-secondary btn-sm" (click)="addCode()">{{ 'common.add' | t }}</button>
+            </div>
+          }
+          <span class="hint">{{ 'hd.sp.codes_hint' | t }}</span>
+          @if (err('eligible_specialty_codes'); as e) { <span class="field-error">{{ e | t }}</span> }
+        </div>
+
+        <div class="section">
+          <h3>{{ 'hd.sp.f.eligible_role_codes' | t }}</h3>
+          <div class="chips">
+            @for (g of list('doctor_grades'); track g.key) {
+              <label class="checkbox" style="margin:0 12px 0 0">
+                <input type="checkbox" [disabled]="!canManage()" [checked]="f.eligible_role_codes.includes(g.key)" (change)="toggleIn('eligible_role_codes', g.key, $any($event.target).checked)" />
+                {{ pick(g) }}
+              </label>
+            }
+          </div>
+          <span class="hint">{{ 'hd.sp.any_grade' | t }}</span>
+          @if (err('eligible_role_codes'); as e) { <span class="field-error">{{ e | t }}</span> }
+        </div>
+
+        <div class="section">
+          <h3>{{ 'hd.sp.qualifications' | t }}</h3>
+          <div class="two-col">
+            @for (k of ['required_qualifications_en', 'required_qualifications_ar']; track k) {
+              <div class="form-group">
+                <label>{{ 'hd.sp.f.' + k | t }}</label>
+                <textarea rows="3" [attr.dir]="k.endsWith('_ar') ? 'rtl' : 'ltr'" [readonly]="!canManage()"
+                          [value]="text(k)" (input)="setText($any(k), $any($event.target).value)"></textarea>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <h3>{{ 'hd.sp.f.required_documents' | t }}</h3>
+            @if (canManage()) { <button class="btn-secondary btn-sm" data-act="add-doc" (click)="addDocument()">{{ 'hd.sp.add_document' | t }}</button> }
+          </div>
+          @for (d of f.required_documents; track $index; let i = $index) {
+            <div class="row-edit" [attr.data-doc]="i">
+              <div>
+                <input type="text" dir="ltr" class="mono-key" [placeholder]="'hd.sp.doc_key' | t" [readonly]="!canManage()" [value]="d.key" (input)="setDocument(i, 'key', $any($event.target).value)" />
+                @if (err('required_documents.' + i + '.key'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div>
+                <input type="text" dir="ltr" [placeholder]="'hd.sp.f.name_en' | t" [readonly]="!canManage()" [value]="d.name_en" (input)="setDocument(i, 'name_en', $any($event.target).value)" />
+                @if (err('required_documents.' + i + '.name_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div>
+                <input type="text" dir="rtl" [placeholder]="'hd.sp.f.name_ar' | t" [readonly]="!canManage()" [value]="d.name_ar" (input)="setDocument(i, 'name_ar', $any($event.target).value)" />
+                @if (err('required_documents.' + i + '.name_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <label class="checkbox" style="margin:0">
+                <input type="checkbox" [disabled]="!canManage()" [checked]="d.required" (change)="setDocument(i, 'required', $any($event.target).checked)" />
+                {{ 'common.required' | t }}
+              </label>
+              @if (canManage()) { <button class="link-btn danger" (click)="removeDocument(i)">{{ 'common.remove' | t }}</button> } @else { <span></span> }
+            </div>
+          } @empty { <p class="hint">{{ 'hd.sp.no_documents' | t }}</p> }
+          @if (err('required_documents'); as e) { <span class="field-error">{{ e | t }}</span> }
+        </div>
+      }
+
+      <!-- ====================================================== capabilities -->
+      @if (tab() === 'capabilities') {
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h3>{{ 'hd.sp.tab.capabilities' | t }}</h3>
+              <span class="hint">{{ 'hd.sp.capabilities_hint' | t }}</span>
+            </div>
+            @if (canManage()) {
+              <div class="action-bar">
+                <button class="btn-secondary btn-sm" (click)="allCapabilities(true)">{{ 'hd.sp.all_on' | t }}</button>
+                <button class="btn-secondary btn-sm" (click)="allCapabilities(false)">{{ 'hd.sp.all_off' | t }}</button>
+              </div>
+            }
+          </div>
+          <div class="cap-grid">
+            @for (c of list('capabilities'); track c.key) {
+              <label class="switch" [class.readonly]="!canManage()">
+                <input type="checkbox" [attr.data-cap]="c.key" [disabled]="!canManage()" [checked]="capabilityOn(c.key)" (change)="setCapability(c.key, $any($event.target).checked)" />
+                {{ pick(c) }}
+              </label>
+            }
+          </div>
+          @if (err('capabilities'); as e) { <span class="field-error">{{ e | t }}</span> }
+        </div>
+      }
+
+      <!-- ======================================================== placements -->
+      @if (tab() === 'placements') {
+        <div class="section">
+          <h3>{{ 'hd.sp.tab.placements' | t }}</h3>
+          <p class="hint" style="margin-top:0">{{ 'hd.sp.placements_hint' | t }}</p>
+          <div class="cap-grid">
+            @for (p of list('placements'); track p.key) {
+              <label class="checkbox">
+                <input type="checkbox" [attr.data-pl]="p.key" [disabled]="!canManage()" [checked]="f.placements.includes(p.key)" (change)="toggleIn('placements', p.key, $any($event.target).checked)" />
+                {{ pick(p) }}
+              </label>
+            }
+          </div>
+          @if (err('placements'); as e) { <span class="field-error">{{ e | t }}</span> }
+        </div>
+      }
+
+      <!-- ============================================================= teams -->
+      @if (tab() === 'teams') {
+        <div class="section">
+          <div class="section-head">
+            <h3>{{ 'hd.sp.tab.teams' | t }}</h3>
+            @if (canManage()) { <button class="btn-primary btn-sm" (click)="openTeam('new')">{{ 'hd.team.add' | t }}</button> }
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>{{ 'common.name' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'hd.team.members' | t }}</th><th>{{ 'common.actions' | t }}</th></tr></thead>
+              <tbody>
+                @for (t of teams(); track t.id) {
+                  <tr [attr.data-team]="t.id">
+                    <td class="name-cell">{{ pick(t) }}<span class="sub">{{ i18n.lang() === 'ar' ? t.name_en : t.name_ar }}</span></td>
+                    <td><span class="pill" [ngClass]="t.is_active ? 'pill-active' : 'pill-inactive'">{{ (t.is_active ? 'common.active' : 'common.inactive') | t }}</span></td>
+                    <td class="num">
+                      <a routerLink="/dashboard/hayai-doctors/members" [queryParams]="{ care_specialty_id: s.id, care_team_id: t.id }">{{ num(t.members_count ?? 0) }}</a>
+                    </td>
+                    <td>
+                      @if (canManage()) {
+                        <div class="row-actions">
+                          <button class="link-btn" (click)="openTeam(t)">{{ 'common.edit' | t }}</button>
+                          <button class="link-btn danger" (click)="removeTeam(t)">{{ 'common.delete' | t }}</button>
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="table-hint">{{ 'hd.team.empty' | t }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+
+      <!-- ======================================================= invitations -->
+      @if (tab() === 'invitations') {
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h3>{{ 'hd.sp.tab.invitations' | t }}</h3>
+              <span class="hint">{{ 'hd.inv.hint' | t }}</span>
+            </div>
+            @if (canManage()) { <button class="btn-primary btn-sm" (click)="openInvite()">{{ 'hd.inv.add' | t }}</button> }
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>{{ 'hd.doctor' | t }}</th><th>{{ 'hd.inv.message' | t }}</th><th>{{ 'hd.inv.invited_at' | t }}</th></tr></thead>
+              <tbody>
+                @if (invLoading()) {
+                  <tr><td colspan="3" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+                } @else {
+                  @for (v of invites(); track v.id) {
+                    <tr>
+                      <td class="name-cell">
+                        <div class="who">
+                          @if (v.doctor.profile_image) { <img class="avatar" [src]="v.doctor.profile_image" alt="" /> }
+                          <div>{{ v.doctor.name }}<span class="sub">{{ v.doctor.specialty || '—' }} @if (v.doctor.grade) { · {{ v.doctor.grade }} }</span></div>
+                        </div>
+                      </td>
+                      <td style="max-width:320px"><span class="sub" style="overflow-wrap:anywhere">{{ v.message || '—' }}</span></td>
+                      <td class="nowrap"><bdi dir="ltr">{{ when(v.invited_at) }}</bdi></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="3" class="table-hint">{{ 'hd.inv.empty' | t }}</td></tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-pagination [page]="invPage()" [perPage]="invPerPage" [total]="invTotal()" (pageChange)="invGoTo($event)" />
+        </div>
+      }
+
+      @if (canManage() && dirty() && ['general', 'eligibility', 'capabilities', 'placements'].includes(tab())) {
+        <div class="bulk-bar save-bar" style="position:sticky;bottom:0;display:flex;gap:10px;align-items:center;padding:12px 20px;background:#EFF6FF;border-top:1px solid #DBEAFE">
+          <span>{{ 'hd.unsaved' | t }}</span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn-secondary" (click)="discard()">{{ 'hd.discard' | t }}</button>
+          <button class="btn-primary" data-act="save" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+@if (teamEdit(); as t) {
+  <div class="modal-backdrop" (click)="teamEdit.set(null)">
+    <div class="modal" style="max-width:480px" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ (t === 'new' ? 'hd.team.add' : 'hd.team.edit') | t }}</h3>
+        <button class="modal-close" (click)="teamEdit.set(null)">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="stack">
+          <div class="form-group">
+            <label>{{ 'hd.sp.f.name_en' | t }} <span class="req">*</span></label>
+            <input type="text" dir="ltr" maxlength="150" [value]="tNameEn()" (input)="tNameEn.set($any($event.target).value)" />
+            @if (tErrors()['name_en']; as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+          <div class="form-group">
+            <label>{{ 'hd.sp.f.name_ar' | t }} <span class="req">*</span></label>
+            <input type="text" dir="rtl" maxlength="150" [value]="tNameAr()" (input)="tNameAr.set($any($event.target).value)" />
+            @if (tErrors()['name_ar']; as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+          <label class="checkbox">
+            <input type="checkbox" [checked]="tActive()" (change)="tActive.set($any($event.target).checked)" /> {{ 'common.active' | t }}
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="teamEdit.set(null)">{{ 'common.cancel' | t }}</button>
+        <button class="btn-primary" [disabled]="tSaving()" (click)="saveTeam()">{{ (tSaving() ? 'common.saving' : 'common.save') | t }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (inviting()) {
+  <div class="modal-backdrop" (click)="inviting.set(false)">
+    <div class="modal" style="max-width:600px" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ 'hd.inv.add' | t }}</h3>
+        <button class="modal-close" (click)="inviting.set(false)">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="stack">
+          <div class="form-group">
+            <label>{{ 'hd.inv.search' | t }}</label>
+            <input type="text" data-f="doctor_search" [placeholder]="'hd.inv.search_placeholder' | t" (input)="searchDoctors($any($event.target).value)" />
+          </div>
+          @if (doctorSearching()) { <span class="hint">{{ 'common.loading' | t }}</span> }
+          @if (doctorHits().length) {
+            <ul class="doc-list">
+              @for (d of doctorHits(); track d.id) {
+                <li [attr.data-doctor]="d.id">
+                  <span>{{ d.name }} <span class="sub">#{{ d.id }} · {{ d.specialty || '—' }}</span></span>
+                  @if (d.user_id === null) { <span class="hint">{{ 'hd.inv.no_login' | t }}</span> }
+                  @else if (isPicked(d)) { <span class="pill pill-active">✓</span> }
+                  @else { <button class="link-btn" (click)="pickDoctor(d)">{{ 'common.add' | t }}</button> }
+                </li>
+              }
+            </ul>
+          } @else if (doctorQ().length >= 2 && !doctorSearching()) { <span class="hint">{{ 'hd.inv.no_hits' | t }}</span> }
+
+          <div>
+            <label class="hint">{{ 'hd.inv.picked' | t }} ({{ picked().length }})</label>
+            <div class="chips">
+              @for (d of picked(); track d.id) { <span class="chip-x">{{ d.name }} <button type="button" (click)="unpick(d)">×</button></span> }
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>{{ 'hd.inv.message' | t }} <span class="optional">{{ 'common.optional' | t }}</span></label>
+            <textarea rows="3" maxlength="1000" [value]="invMessage()" (input)="invMessage.set($any($event.target).value)"></textarea>
+          </div>
+          <div class="notice info">{{ 'hd.inv.note' | t }}</div>
+        </div>
+        @if (invError()) { <div class="form-error">{{ invError()! | t }}</div> }
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="inviting.set(false)">{{ 'common.cancel' | t }}</button>
+        <button class="btn-primary" data-act="send-invites" [disabled]="invSaving() || !picked().length" (click)="sendInvites()">{{ (invSaving() ? 'common.saving' : 'hd.inv.send') | t }}</button>
+      </div>
+    </div>
+  </div>
+}

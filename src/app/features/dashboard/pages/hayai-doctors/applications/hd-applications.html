@@ -1,0 +1,79 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.app.title' | t }}</h2>
+        <p class="sub">{{ 'hd.app.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area filters">
+        <div class="search-box">
+          <input type="text" [value]="q()" [placeholder]="'hd.app.search' | t" (input)="onSearch($any($event.target).value)" />
+        </div>
+        <label class="field">
+          <span>{{ 'hd.sp.specialty' | t }}</span>
+          <select [value]="specialtyId()" (change)="setSpecialty($any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (s of specialties(); track s.id) { <option [value]="s.id" [selected]="specialtyId() === '' + s.id">{{ pick(s) }}</option> }
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="tabs">
+      @for (t of tabs; track t) {
+        <button type="button" class="tab" [attr.data-tab]="t" [class.active]="status() === t" (click)="setStatus(t)">{{ tabLabel(t) | t }}</button>
+      }
+    </div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'hd.doctor' | t }}</th>
+            <th>{{ 'hd.sp.specialty' | t }}</th>
+            <th>{{ 'common.status' | t }}</th>
+            <th>{{ 'hd.app.submitted_at' | t }}</th>
+            <th>{{ 'hd.app.reviewed' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="6" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="6" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else if (!items().length) {
+            <tr><td colspan="6" class="table-hint">{{ 'hd.app.empty' | t }}</td></tr>
+          } @else {
+            @for (a of items(); track a.id) {
+              <tr class="clickable" [attr.data-app]="a.id" [routerLink]="['/dashboard/hayai-doctors/applications', a.id]">
+                <td class="name-cell">
+                  <div class="who">
+                    @if (a.doctor.profile_image) { <img class="avatar" [src]="a.doctor.profile_image" alt="" /> }
+                    <div>
+                      <a [routerLink]="['/dashboard/hayai-doctors/applications', a.id]">{{ a.doctor.name }}</a>
+                      <span class="sub">{{ a.doctor.specialty || '—' }} @if (a.doctor.grade) { · {{ a.doctor.grade }} }</span>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ pick(a.specialty) }}</td>
+                <td>
+                  <span class="pill" [ngClass]="'pill-' + a.status">{{ label('application_statuses', a.status, a.status_label) }}</span>
+                  @if (a.headline) { <span class="sub">{{ a.headline }}</span> }
+                </td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(a.submitted_at || a.created_at) }}</bdi></td>
+                <td>
+                  @if (a.reviewed_at) { <span class="nowrap"><bdi dir="ltr">{{ when(a.reviewed_at) }}</bdi></span><span class="sub">{{ a.reviewed_by?.name }}</span> }
+                  @else { — }
+                </td>
+                <td><a class="link-btn" [routerLink]="['/dashboard/hayai-doctors/applications', a.id]">{{ 'hd.app.open' | t }}</a></td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+  </div>
+</div>

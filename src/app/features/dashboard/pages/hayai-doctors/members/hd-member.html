@@ -1,0 +1,266 @@
+<div class="page-container">
+  <a class="crumb" routerLink="/dashboard/hayai-doctors/members">{{ back() }} {{ 'hd.mem.title' | t }}</a>
+
+  @if (loading()) {
+    <div class="card"><div class="card-body table-hint">{{ 'common.loading' | t }}</div></div>
+  } @else if (failed() || !m()) {
+    <div class="card"><div class="card-body table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></div></div>
+  } @else {
+    @let mm = m()!;
+    <div class="card">
+      <div class="card-head">
+        <div class="head-line">
+          @if (mm.doctor.profile_image) { <img class="avatar" style="width:52px;height:52px" [src]="mm.doctor.profile_image" alt="" /> }
+          <div>
+            <h2>{{ mm.doctor.name }}</h2>
+            <span class="sub">{{ pick(mm.specialty) }} · {{ mm.team ? pick(mm.team) : ('hd.mem.no_team' | t) }} · {{ label('roles', mm.role, mm.role_label) }}</span>
+            <div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span class="pill" data-status [ngClass]="'pill-' + mm.status">{{ label('membership_statuses', mm.status, mm.status_label) }}</span>
+              <span class="sub" style="display:inline">{{ (mm.on_shift ? 'hd.mem.on_shift' : 'hd.mem.off_shift') | t }}</span>
+              <span class="sub" style="display:inline">· {{ 'hd.mem.joined' | t }} <bdi dir="ltr">{{ when(mm.joined_at) }}</bdi></span>
+            </div>
+            @if (mm.status === 'suspended') { <span class="sub" style="color:#B91C1C">{{ 'hd.mem.suspended_since' | t : { at: when(mm.suspended_at) } }} — {{ mm.suspension_reason || '—' }}</span> }
+            @if (mm.status === 'ended') { <span class="sub">{{ 'hd.mem.ended_at' | t : { at: when(mm.ended_at) } }} — {{ mm.end_reason || '—' }}</span> }
+          </div>
+        </div>
+        <div class="actions-area" style="flex-direction:column;align-items:flex-end;gap:8px">
+          <label class="field">
+            <span>{{ 'common.availability' | t }}</span>
+            <select data-f="availability" [disabled]="!editable() || acting()" (change)="setAvailability($any($event.target))">
+              @for (s of list('availability'); track s.key) { <option [value]="s.key" [selected]="mm.availability_status === s.key">{{ pick(s) }}</option> }
+            </select>
+          </label>
+          @if (canManage()) {
+            <div class="action-bar">
+              @if (mm.status === 'active') { <button class="btn-secondary" data-act="suspend" [disabled]="acting()" (click)="suspend()">{{ 'hd.mem.suspend' | t }}</button> }
+              @if (mm.status === 'suspended') { <button class="btn-success" data-act="reactivate" [disabled]="acting()" (click)="reactivate()">{{ 'hd.mem.reactivate' | t }}</button> }
+              @if (mm.status !== 'ended') { <button class="btn-danger" data-act="end" [disabled]="acting()" (click)="end()">{{ 'hd.mem.end' | t }}</button> }
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="tabs">
+        @for (t of ['profile', 'shifts', 'leaves', 'audit']; track t) {
+          <button type="button" class="tab" [attr.data-tab]="t" [class.active]="tab() === t" (click)="setTab($any(t))">{{ 'hd.mem.tab.' + t | t }}</button>
+        }
+      </div>
+
+      <!-- =========================================================== profile -->
+      @if (tab() === 'profile') {
+        <div class="section">
+          <div class="counts" style="margin-bottom:12px">
+            <span>{{ 'hd.mem.new_requests' | t }} <strong>{{ num(mm.new_requests ?? 0) }}</strong></span>
+            <span>{{ 'hd.mem.active_patients' | t }} <strong>{{ num(mm.active_patients ?? 0) }}</strong></span>
+          </div>
+          <div class="three-col">
+            <div class="form-group">
+              <label>{{ 'hd.mem.max_daily' | t }}</label>
+              <input type="number" min="0" dir="ltr" data-f="max_daily_requests" [readonly]="!editable()" [value]="eDaily()" (input)="eDaily.set($any($event.target).value)" />
+              @if (eErrors()['max_daily_requests']; as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.mem.empty_unlimited' | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.mem.max_active' | t }}</label>
+              <input type="number" min="0" dir="ltr" data-f="max_active_cases" [readonly]="!editable()" [value]="eActive()" (input)="eActive.set($any($event.target).value)" />
+              @if (eErrors()['max_active_cases']; as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'common.role' | t }}</label>
+              <select data-f="role" [disabled]="!editable()" (change)="eRole.set($any($event.target).value)">
+                @for (r of roles; track r) { <option [value]="r" [selected]="eRole() === r">{{ lk('roles', r) }}</option> }
+              </select>
+              @if (eErrors()['role']; as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.mem.team' | t }}</label>
+              <select data-f="care_team_id" [disabled]="!editable()" (change)="eTeam.set($any($event.target).value)">
+                <option value="">{{ 'hd.mem.no_team' | t }}</option>
+                @for (t of teamOptions(); track t.id) { <option [value]="t.id" [selected]="eTeam() === '' + t.id">{{ pick(t) }}</option> }
+              </select>
+              @if (eErrors()['care_team_id']; as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.mem.title_en' | t }}</label>
+              <input type="text" dir="ltr" maxlength="150" [readonly]="!editable()" [value]="eTitleEn()" (input)="eTitleEn.set($any($event.target).value)" />
+              @if (eErrors()['display_title_en']; as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.mem.title_ar' | t }}</label>
+              <input type="text" dir="rtl" maxlength="150" [readonly]="!editable()" [value]="eTitleAr()" (input)="eTitleAr.set($any($event.target).value)" />
+              @if (eErrors()['display_title_ar']; as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-head">
+            <h3>{{ 'hd.app.prices' | t }}</h3>
+            @if (editable()) { <button class="btn-secondary btn-sm" (click)="addPrice()">{{ 'hd.mem.add_price' | t }}</button> }
+          </div>
+          @for (p of ePrices(); track $index; let i = $index) {
+            <div class="row-edit price-row" [attr.data-price]="i">
+              <div>
+                <select [disabled]="!editable()" (change)="setPrice(i, 'consultation_type', $any($event.target).value)">
+                  <option value="">—</option>
+                  @for (c of list('consultation_types'); track c.key) { <option [value]="c.key" [selected]="p.consultation_type === c.key">{{ pick(c) }}</option> }
+                </select>
+                @if (eErrors()['prices.' + i + '.consultation_type']; as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div>
+                <input type="number" min="0" step="0.01" dir="ltr" [readonly]="!editable()" [value]="p.amount" (input)="setPrice(i, 'amount', $any($event.target).value)" />
+                @if (eErrors()['prices.' + i + '.amount']; as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              @if (editable()) { <button class="link-btn danger" (click)="removePrice(i)">{{ 'common.remove' | t }}</button> } @else { <span></span> }
+            </div>
+          } @empty { <p class="hint">{{ 'hd.mem.no_prices' | t }}</p> }
+          @if (eErrors()['prices']; as e) { <span class="field-error">{{ e | t }}</span> }
+          @if (editable()) {
+            <div style="display:flex;justify-content:flex-end;margin-top:12px">
+              <button class="btn-primary" data-act="save-profile" [disabled]="eSaving()" (click)="saveProfile()">{{ (eSaving() ? 'common.saving' : 'common.save') | t }}</button>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- ============================================================ shifts -->
+      @if (tab() === 'shifts') {
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h3>{{ 'hd.mem.tab.shifts' | t }}</h3>
+              <span class="hint">{{ 'hd.mem.shifts_hint' | t : { tz: timezone() } }}</span>
+            </div>
+            @if (editable()) { <button class="btn-secondary btn-sm" data-act="add-shift" (click)="addShift()">{{ 'hd.mem.add_shift' | t }}</button> }
+          </div>
+          @if (!shiftsLoaded()) { <p class="table-hint">{{ 'common.loading' | t }}</p> }
+          @for (s of shifts(); track $index; let i = $index) {
+            <div class="row-edit shift-row" [attr.data-shift]="i">
+              <select [disabled]="!editable()" (change)="setShift(i, 'day_of_week', $any($event.target).value)">
+                @for (d of days; track d) { <option [value]="d" [selected]="s.day_of_week === d">{{ dayName(d) | t }}</option> }
+              </select>
+              <div>
+                <input type="time" dir="ltr" [readonly]="!editable()" [value]="s.start_time" (input)="setShift(i, 'start_time', $any($event.target).value)" />
+                @if (shiftErrors()['shifts.' + i + '.start_time']; as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div>
+                <input type="time" dir="ltr" [readonly]="!editable()" [value]="s.end_time" (input)="setShift(i, 'end_time', $any($event.target).value)" />
+                @if (shiftErrors()['shifts.' + i + '.end_time']; as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              @if (editable()) { <button class="link-btn danger" (click)="removeShift(i)">{{ 'common.remove' | t }}</button> } @else { <span></span> }
+              <span class="hint">@if (s.crosses_midnight || crosses(s)) { {{ 'hd.mem.crosses_midnight' | t }} }</span>
+            </div>
+          } @empty {
+            @if (shiftsLoaded()) { <p class="hint">{{ 'hd.mem.no_shifts' | t }}</p> }
+          }
+          @if (shiftsError()) { <div class="form-error" data-shifts-error>{{ shiftsError()! | t }}</div> }
+          @if (editable() && shiftsDirty()) {
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+              <button class="btn-secondary" (click)="loadShifts()">{{ 'hd.discard' | t }}</button>
+              <button class="btn-primary" data-act="save-shifts" [disabled]="shiftsSaving()" (click)="saveShifts()">{{ (shiftsSaving() ? 'common.saving' : 'hd.mem.save_week') | t }}</button>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- ============================================================ leaves -->
+      @if (tab() === 'leaves') {
+        <div class="section">
+          <div class="section-head">
+            <h3>{{ 'hd.mem.tab.leaves' | t }}</h3>
+            @if (editable()) { <button class="btn-primary btn-sm" data-act="add-leave" (click)="openLeave()">{{ 'hd.mem.add_leave' | t }}</button> }
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>{{ 'common.from' | t }}</th><th>{{ 'common.to' | t }}</th><th>{{ 'common.type' | t }}</th><th>{{ 'hd.mem.reason' | t }}</th><th>{{ 'common.status' | t }}</th><th></th></tr></thead>
+              <tbody>
+                @if (leavesLoading()) {
+                  <tr><td colspan="6" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+                } @else {
+                  @for (l of leaves(); track l.id) {
+                    <tr [attr.data-leave]="l.id">
+                      <td class="nowrap"><bdi dir="ltr">{{ when(l.starts_at) }}</bdi></td>
+                      <td class="nowrap"><bdi dir="ltr">{{ when(l.ends_at) }}</bdi></td>
+                      <td><span class="pill" [ngClass]="'pill-' + l.type">{{ 'hd.mem.leave.' + l.type | t }}</span></td>
+                      <td>{{ l.reason || '—' }}</td>
+                      <td>{{ leaveStatus(l) | t }}</td>
+                      <td>@if (editable() && isCancellable(l)) { <button class="link-btn danger" (click)="cancelLeave(l)">{{ 'common.cancel' | t }}</button> }</td>
+                    </tr>
+                  } @empty { <tr><td colspan="6" class="table-hint">{{ 'hd.mem.no_leaves' | t }}</td></tr> }
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+
+      <!-- ============================================================= audit -->
+      @if (tab() === 'audit') {
+        <div class="section">
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>{{ 'hd.audit.when' | t }}</th><th>{{ 'hd.audit.action' | t }}</th><th>{{ 'hd.audit.by' | t }}</th><th>{{ 'hd.audit.change' | t }}</th></tr></thead>
+              <tbody>
+                @if (auditLoading()) {
+                  <tr><td colspan="4" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+                } @else {
+                  @for (a of audits(); track $index) {
+                    <tr>
+                      <td class="nowrap"><bdi dir="ltr">{{ when(a.created_at) }}</bdi></td>
+                      <td>{{ auditAction(a.action) | t }}</td>
+                      <td>{{ a.actor?.name || '—' }}<span class="sub">{{ 'hd.audit.role.' + a.actor_role | t }}</span></td>
+                      <td><pre class="audit-diff" dir="ltr">{{ auditDiff(a) }}</pre></td>
+                    </tr>
+                  } @empty { <tr><td colspan="4" class="table-hint">{{ 'hd.audit.empty' | t }}</td></tr> }
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-pagination [page]="auditPage()" [perPage]="auditPerPage" [total]="auditTotal()" (pageChange)="auditGoTo($event)" />
+        </div>
+      }
+    </div>
+  }
+</div>
+
+@if (addingLeave()) {
+  <div class="modal-backdrop" (click)="addingLeave.set(false)">
+    <div class="modal" style="max-width:520px" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ 'hd.mem.add_leave' | t }}</h3>
+        <button class="modal-close" (click)="addingLeave.set(false)">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="stack">
+          <div class="two-col">
+            <div class="form-group">
+              <label>{{ 'common.from' | t }} <span class="req">*</span></label>
+              <input type="datetime-local" dir="ltr" data-f="starts_at" [value]="lStart()" (input)="lStart.set($any($event.target).value)" />
+              @if (lErrors()['starts_at']; as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'common.to' | t }} <span class="req">*</span></label>
+              <input type="datetime-local" dir="ltr" data-f="ends_at" [value]="lEnd()" (input)="lEnd.set($any($event.target).value)" />
+              @if (lErrors()['ends_at']; as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+          <span class="hint">{{ 'hd.cairo_time' | t }}</span>
+          <div class="form-group">
+            <label>{{ 'common.type' | t }}</label>
+            <select data-f="type" (change)="lType.set($any($event.target).value)">
+              <option value="planned" [selected]="lType() === 'planned'">{{ 'hd.mem.leave.planned' | t }}</option>
+              <option value="emergency" [selected]="lType() === 'emergency'">{{ 'hd.mem.leave.emergency' | t }}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>{{ 'hd.mem.reason' | t }} <span class="optional">{{ 'common.optional' | t }}</span></label>
+            <textarea rows="2" maxlength="1000" [value]="lReason()" (input)="lReason.set($any($event.target).value)"></textarea>
+          </div>
+        </div>
+        @if (lError()) { <div class="form-error">{{ lError()! | t }}</div> }
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="addingLeave.set(false)">{{ 'common.cancel' | t }}</button>
+        <button class="btn-primary" data-act="save-leave" [disabled]="lSaving()" (click)="saveLeave()">{{ (lSaving() ? 'common.saving' : 'common.save') | t }}</button>
+      </div>
+    </div>
+  </div>
+}

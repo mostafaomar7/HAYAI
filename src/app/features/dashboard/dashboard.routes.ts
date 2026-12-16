@@ -363,6 +363,44 @@ export const DASHBOARD_ROUTES: Routes = [
     data: { title: 'menu.loyalty.vouchers' },
     loadComponent: () => import('./pages/loyalty/vouchers/loyalty-vouchers').then(m => m.LoyaltyVouchersPage)
   },
+  // HAYAI Doctors (2026-12-09). Area `hayai_doctors`; coordination is
+  // `hayai_doctors_coordination` (see PATH_AREAS).
+  { path: 'hayai-doctors', pathMatch: 'full', redirectTo: 'hayai-doctors/specialties' },
+  {
+    path: 'hayai-doctors/specialties',
+    data: { title: 'menu.hd.specialties' },
+    loadComponent: () => import('./pages/hayai-doctors/specialties/hd-specialties').then(m => m.HdSpecialtiesPage)
+  },
+  {
+    path: 'hayai-doctors/specialties/:id',
+    data: { title: 'menu.hd.specialties' },
+    loadComponent: () => import('./pages/hayai-doctors/specialties/hd-specialty').then(m => m.HdSpecialtyPage)
+  },
+  {
+    path: 'hayai-doctors/applications',
+    data: { title: 'menu.hd.applications' },
+    loadComponent: () => import('./pages/hayai-doctors/applications/hd-applications').then(m => m.HdApplicationsPage)
+  },
+  {
+    path: 'hayai-doctors/applications/:id',
+    data: { title: 'menu.hd.applications' },
+    loadComponent: () => import('./pages/hayai-doctors/applications/hd-application').then(m => m.HdApplicationPage)
+  },
+  {
+    path: 'hayai-doctors/members',
+    data: { title: 'menu.hd.members' },
+    loadComponent: () => import('./pages/hayai-doctors/members/hd-members').then(m => m.HdMembersPage)
+  },
+  {
+    path: 'hayai-doctors/members/:id',
+    data: { title: 'menu.hd.members' },
+    loadComponent: () => import('./pages/hayai-doctors/members/hd-member').then(m => m.HdMemberPage)
+  },
+  {
+    path: 'hayai-doctors/coordination',
+    data: { title: 'menu.hd.coordination' },
+    loadComponent: () => import('./pages/hayai-doctors/coordination/hd-coordination').then(m => m.HdCoordinationPage)
+  },
   {
     path: 'account-deletion-requests',
     data: { title: 'deletion_requests.title' },

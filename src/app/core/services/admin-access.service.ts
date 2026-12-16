@@ -28,7 +28,13 @@ export type AdminArea =
   | 'subscriptions' | 'advertisements' | 'notifications' | 'support'
   | 'account_deletion' | 'statistics' | 'ai' | 'platform_settings' | 'audit_log'
   /** Hayai points, the loyalty program (2026-11-18). */
-  | 'loyalty';
+  | 'loyalty'
+  /**
+   * HAYAI Doctors (2026-12-09): specialties, applications and members; the
+   * request queue; content and patient support (their screens come with
+   * phases 1B and 1C, the areas exist now for role setup).
+   */
+  | 'hayai_doctors' | 'hayai_doctors_coordination' | 'hayai_doctors_content' | 'hayai_doctors_support';
 
 export type AccessLevel = 'view' | 'manage';
 
@@ -131,6 +137,9 @@ const PATH_AREAS: [RegExp, AdminArea | typeof SUPER_ADMIN_ONLY][] = [
   // write buttons and all. The first AI screen is what made that reachable.
   [/^ai(\/|$)/, 'ai'],
   [/^loyalty(\/|$)/, 'loyalty'],
+  // The queue has its own area; the rest of HAYAI Doctors is `hayai_doctors`.
+  [/^hayai-doctors\/coordination(\/|$)/, 'hayai_doctors_coordination'],
+  [/^hayai-doctors(\/|$)/, 'hayai_doctors'],
   // `/admin/analytics/*` reads need `statistics.view`.
   [/^analytics(\/|$)/, 'statistics'],
   [/^audit-logs(\/|$)/, 'audit_log'],

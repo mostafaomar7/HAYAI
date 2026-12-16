@@ -1,0 +1,138 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.sp.title' | t }}</h2>
+        <p class="sub">{{ 'hd.sp.subtitle' | t }}</p>
+        @if (!loading() && !failed()) {
+          <div class="counts" style="margin-top:6px">
+            <span>{{ 'hd.sp.count_total' | t }} <strong>{{ items().length }}</strong></span>
+            <span>{{ 'hd.sp.count_live' | t }} <strong>{{ liveCount() }}</strong></span>
+            <span>{{ 'hd.sp.count_open' | t }} <strong>{{ openCount() }}</strong></span>
+          </div>
+        }
+      </div>
+      <div class="actions-area filters">
+        <div class="search-box">
+          <input type="text" [placeholder]="'common.search_placeholder' | t" (input)="onSearch($any($event.target).value)" />
+        </div>
+        <label class="field">
+          <span>{{ 'common.status' | t }}</span>
+          <select [value]="active()" (change)="setActive($any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            <option value="1">{{ 'common.active' | t }}</option>
+            <option value="0">{{ 'common.inactive' | t }}</option>
+          </select>
+        </label>
+        @if (canManage()) {
+          <button class="btn-primary" (click)="openCreate()">{{ 'hd.sp.add' | t }}</button>
+        }
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>{{ 'hd.sp.specialty' | t }}</th>
+            <th>{{ 'hd.sp.switches' | t }}</th>
+            <th>{{ 'hd.sp.members' | t }}</th>
+            <th>{{ 'hd.sp.open_applications' | t }}</th>
+            <th>{{ 'hd.sp.open_requests' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="7" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else if (!items().length) {
+            <tr><td colspan="7" class="table-hint">{{ 'hd.sp.empty' | t }}</td></tr>
+          } @else {
+            @for (s of items(); track s.id) {
+              <tr [attr.data-key]="s.key">
+                <td class="num">{{ s.sort_order }}</td>
+                <td class="name-cell">
+                  <div class="who">
+                    @if (s.icon_url) { <img class="icon-thumb" [src]="s.icon_url" alt="" /> }
+                    @else { <span class="icon-thumb empty">◇</span> }
+                    <div>
+                      <a [routerLink]="['/dashboard/hayai-doctors/specialties', s.id]">{{ pick(s) }}</a>
+                      <span class="sub mono-key" dir="ltr">{{ s.key }}</span>
+                      <span class="sub">{{ reach(s) | t }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="switches">
+                    @for (sw of switches; track sw) {
+                      <label class="switch" [class.readonly]="!canManage()">
+                        <input type="checkbox" [attr.data-sw]="sw" [checked]="s[sw]" [disabled]="isBusy(s, sw) || !canManage()"
+                               (change)="toggle(s, sw, $any($event.target))" />
+                        {{ 'hd.sp.sw.' + sw | t }}
+                      </label>
+                    }
+                  </div>
+                </td>
+                <td class="num">{{ num(s.active_members_count) }}</td>
+                <td class="num">
+                  @if (s.open_applications_count) {
+                    <a routerLink="/dashboard/hayai-doctors/applications" [queryParams]="{ care_specialty_id: s.id }">{{ num(s.open_applications_count) }}</a>
+                  } @else { 0 }
+                </td>
+                <td class="num">{{ num(s.open_requests_count) }}</td>
+                <td>
+                  <div class="row-actions">
+                    <a class="link-btn" [routerLink]="['/dashboard/hayai-doctors/specialties', s.id]">{{ (canManage() ? 'common.edit' : 'common.view') | t }}</a>
+                    @if (canManage()) {
+                      <button class="link-btn danger" (click)="remove(s)">{{ 'common.delete' | t }}</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+@if (creating()) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal" style="max-width:520px" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ 'hd.sp.add' | t }}</h3>
+        <button class="modal-close" (click)="close()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="stack">
+          <div class="form-group">
+            <label>{{ 'hd.sp.name_en' | t }} <span class="req">*</span></label>
+            <input type="text" dir="ltr" maxlength="150" [value]="fNameEn()" (input)="onNameEn($any($event.target).value)" />
+            @if (fieldErrors()['name_en']; as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+          <div class="form-group">
+            <label>{{ 'hd.sp.name_ar' | t }} <span class="req">*</span></label>
+            <input type="text" dir="rtl" maxlength="150" [value]="fNameAr()" (input)="fNameAr.set($any($event.target).value)" />
+            @if (fieldErrors()['name_ar']; as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+          <div class="form-group">
+            <label>{{ 'hd.sp.key' | t }} <span class="req">*</span></label>
+            <input type="text" dir="ltr" class="mono-key" maxlength="60" [value]="fKey()" (input)="fKey.set($any($event.target).value)" />
+            @if (fieldErrors()['key']; as e) { <span class="field-error">{{ e | t }}</span> }
+            @else { <span class="hint">{{ 'hd.sp.key_hint' | t }}</span> }
+          </div>
+          <div class="notice info">{{ 'hd.sp.create_note' | t }}</div>
+        </div>
+        @if (formError()) { <div class="form-error">{{ formError()! | t }}</div> }
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="close()">{{ 'common.cancel' | t }}</button>
+        <button class="btn-primary" [disabled]="saving()" (click)="create()">{{ (saving() ? 'common.saving' : 'common.create') | t }}</button>
+      </div>
+    </div>
+  </div>
+}

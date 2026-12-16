@@ -1,0 +1,105 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.mem.title' | t }}</h2>
+        <p class="sub">{{ 'hd.mem.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area filters">
+        <div class="search-box">
+          <input type="text" [value]="f().q" [placeholder]="'hd.mem.search' | t" (input)="onSearch($any($event.target).value)" />
+        </div>
+        <label class="field">
+          <span>{{ 'hd.sp.specialty' | t }}</span>
+          <select data-filter="care_specialty_id" (change)="setFilter('care_specialty_id', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (s of specialties(); track s.id) { <option [value]="s.id" [selected]="f().care_specialty_id === '' + s.id">{{ pick(s) }}</option> }
+          </select>
+        </label>
+        @if (f().care_specialty_id) {
+          <label class="field">
+            <span>{{ 'hd.mem.team' | t }}</span>
+            <select data-filter="care_team_id" (change)="setFilter('care_team_id', $any($event.target).value)">
+              <option value="">{{ 'common.all' | t }}</option>
+              @for (t of teams(); track t.id) { <option [value]="t.id" [selected]="f().care_team_id === '' + t.id">{{ pick(t) }}</option> }
+            </select>
+          </label>
+        }
+        <label class="field">
+          <span>{{ 'common.status' | t }}</span>
+          <select data-filter="status" (change)="setFilter('status', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (s of list('membership_statuses'); track s.key) { <option [value]="s.key" [selected]="f().status === s.key">{{ pick(s) }}</option> }
+          </select>
+        </label>
+        <label class="field">
+          <span>{{ 'common.role' | t }}</span>
+          <select data-filter="role" (change)="setFilter('role', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (r of roles; track r) { <option [value]="r" [selected]="f().role === r">{{ lk('roles', r) }}</option> }
+          </select>
+        </label>
+        <label class="field">
+          <span>{{ 'common.availability' | t }}</span>
+          <select data-filter="availability_status" (change)="setFilter('availability_status', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (s of list('availability'); track s.key) { <option [value]="s.key" [selected]="f().availability_status === s.key">{{ pick(s) }}</option> }
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'hd.doctor' | t }}</th>
+            <th>{{ 'hd.sp.specialty' | t }}</th>
+            <th>{{ 'common.role' | t }}</th>
+            <th>{{ 'common.status' | t }}</th>
+            <th>{{ 'common.availability' | t }}</th>
+            <th>{{ 'hd.mem.load' | t }}</th>
+            <th>{{ 'hd.mem.joined' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="7" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else if (!items().length) {
+            <tr><td colspan="7" class="table-hint">{{ 'hd.mem.empty' | t }}</td></tr>
+          } @else {
+            @for (m of items(); track m.id) {
+              <tr class="clickable" [attr.data-member]="m.id" [routerLink]="['/dashboard/hayai-doctors/members', m.id]">
+                <td class="name-cell">
+                  <div class="who">
+                    @if (m.doctor.profile_image) { <img class="avatar" [src]="m.doctor.profile_image" alt="" /> }
+                    <div>
+                      <a [routerLink]="['/dashboard/hayai-doctors/members', m.id]">{{ m.doctor.name }}</a>
+                      <span class="sub">{{ title(m) || m.doctor.specialty || '—' }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ pick(m.specialty) }}<span class="sub">{{ m.team ? pick(m.team) : ('hd.mem.no_team' | t) }}</span></td>
+                <td>{{ label('roles', m.role, m.role_label) }}</td>
+                <td><span class="pill" [ngClass]="'pill-' + m.status">{{ label('membership_statuses', m.status, m.status_label) }}</span></td>
+                <td>
+                  <span class="pill" [ngClass]="'pill-' + m.availability_status">{{ label('availability', m.availability_status, m.availability_status_label) }}</span>
+                  <span class="sub">{{ (m.on_shift ? 'hd.mem.on_shift' : 'hd.mem.off_shift') | t }}</span>
+                </td>
+                <td class="num">
+                  <span>{{ 'hd.mem.new_requests' | t }}: {{ num(m.new_requests ?? 0) }} / {{ m.max_daily_requests ?? '∞' }}</span>
+                  <span class="sub">{{ 'hd.mem.active_patients' | t }}: {{ num(m.active_patients ?? 0) }} / {{ m.max_active_cases ?? '∞' }}</span>
+                </td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(m.joined_at) }}</bdi></td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+  </div>
+</div>

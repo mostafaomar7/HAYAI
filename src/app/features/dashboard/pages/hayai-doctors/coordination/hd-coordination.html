@@ -1,0 +1,171 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.co.title' | t }}</h2>
+        <p class="sub">{{ 'hd.co.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area filters">
+        @if (canSeeMembers()) {
+          <label class="field">
+            <span>{{ 'hd.sp.specialty' | t }}</span>
+            <select (change)="setSpecialty($any($event.target).value)">
+              <option value="">{{ 'common.all' | t }}</option>
+              @for (s of specialties(); track s.id) { <option [value]="s.id" [selected]="specialtyId() === '' + s.id">{{ pick(s) }}</option> }
+            </select>
+          </label>
+        }
+        @if (membershipId()) {
+          <span class="chip-x">{{ 'hd.co.member_filter' | t : { id: membershipId() } }} <button type="button" (click)="clearMember()">×</button></span>
+        }
+      </div>
+    </div>
+
+    <div class="tabs">
+      @for (t of tabs; track t) {
+        <button type="button" class="tab" [attr.data-tab]="t" [class.active]="tab() === t" (click)="setTab(t)">{{ 'hd.co.tab.' + t | t }}</button>
+      }
+    </div>
+    @if (tab() === 'waiting') { <div class="notice info" style="margin:12px 20px 0">{{ 'hd.co.waiting_note' | t : { n: waitingPerPage } }}</div> }
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>{{ 'hd.co.patient' | t }}</th>
+            <th>{{ 'hd.sp.specialty' | t }}</th>
+            <th>{{ 'common.status' | t }}</th>
+            <th>{{ 'hd.co.holder' | t }}</th>
+            <th>{{ 'hd.co.created' | t }}</th>
+            <th>{{ 'hd.co.first_response' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="7" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else if (!items().length) {
+            <tr><td colspan="7" class="table-hint">{{ 'hd.co.empty' | t }}</td></tr>
+          } @else {
+            @for (r of items(); track r.id) {
+              <tr class="clickable" [attr.data-req]="r.id" (click)="openRow(r)">
+                <td class="num">{{ r.id }}</td>
+                <td class="name-cell">{{ r.patient?.name || '—' }}</td>
+                <td>{{ pick(r.specialty) }}<span class="sub">{{ placementName(r.placement) }}</span></td>
+                <td><span class="pill" [ngClass]="'pill-' + r.status">{{ statusLabel(r) }}</span></td>
+                <td>
+                  @if (r.holder) { {{ r.holder.doctor.name }} } @else { <span class="pill pill-pending">{{ 'hd.co.unassigned' | t }}</span> }
+                </td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(r.created_at) }}</bdi></td>
+                <td class="nowrap">
+                  @if (r.first_human_response_at) { <bdi dir="ltr">{{ when(r.first_human_response_at) }}</bdi> }
+                  @else if (isOpen(r)) { <span class="pill pill-busy">{{ 'hd.co.waiting' | t }}</span> }
+                  @else { — }
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (tab() !== 'waiting') {
+      <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+    }
+  </div>
+</div>
+
+@if (selected(); as r) {
+  <div class="drawer-backdrop" (click)="closeDrawer()">
+    <aside class="drawer" (click)="$event.stopPropagation()" data-drawer>
+      <div class="drawer-head">
+        <h3>{{ 'hd.co.request' | t }} #{{ r.id }}</h3>
+        <button class="modal-close" (click)="closeDrawer()">×</button>
+      </div>
+      <div class="section">
+        <div class="metadata-note">{{ 'hd.co.metadata_only' | t }}</div>
+      </div>
+      <div class="section">
+        <dl class="kv">
+          <dt>{{ 'common.status' | t }}</dt><dd><span class="pill" [ngClass]="'pill-' + r.status">{{ statusLabel(r) }}</span></dd>
+          <dt>{{ 'hd.co.patient' | t }}</dt><dd>{{ r.patient?.name || '—' }} @if (r.patient) { <span class="mono-key">#{{ r.patient.id }}</span> }</dd>
+          <dt>{{ 'hd.sp.specialty' | t }}</dt><dd>{{ pick(r.specialty) }}</dd>
+          <dt>{{ 'hd.co.placement' | t }}</dt><dd>{{ placementName(r.placement) }}</dd>
+          <dt>{{ 'hd.co.holder' | t }}</dt>
+          <dd>
+            @if (r.holder) {
+              @if (canSeeMembers()) { <a class="crumb" [routerLink]="['/dashboard/hayai-doctors/members', r.holder.membership_id]">{{ r.holder.doctor.name }}</a> }
+              @else { {{ r.holder.doctor.name }} }
+            } @else { {{ 'hd.co.unassigned' | t }} }
+          </dd>
+          <dt>{{ 'hd.co.created' | t }}</dt><dd><bdi dir="ltr">{{ when(r.created_at) }}</bdi></dd>
+          <dt>{{ 'hd.co.assigned_at' | t }}</dt><dd><bdi dir="ltr">{{ when(r.assigned_at) }}</bdi></dd>
+          <dt>{{ 'hd.co.accepted_at' | t }}</dt><dd><bdi dir="ltr">{{ when(r.accepted_at) }}</bdi></dd>
+          <dt>{{ 'hd.co.first_response' | t }}</dt><dd><bdi dir="ltr">{{ when(r.first_human_response_at) }}</bdi></dd>
+          <dt>{{ 'hd.co.closed_at' | t }}</dt><dd><bdi dir="ltr">{{ when(r.closed_at) }}</bdi> @if (r.closed_by) { · {{ closedBy(r) }} }</dd>
+        </dl>
+      </div>
+      <div class="section">
+        <h3>{{ 'hd.co.assignments' | t }}</h3>
+        <table class="data-table">
+          <tbody>
+            @for (a of r.assignments ?? []; track $index) {
+              <tr>
+                <td>{{ a.doctor?.name || '—' }}<span class="sub">{{ a.source_label || a.source || '' }}@if (a.reason) { · {{ a.reason }} }</span></td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(a.from) }}</bdi> → {{ a.to ? when(a.to) : '…' }}</td>
+              </tr>
+            } @empty { <tr><td class="table-hint">{{ 'hd.co.no_assignments' | t }}</td></tr> }
+          </tbody>
+        </table>
+      </div>
+      @if (canManage() && isOpen(r)) {
+        <div class="section action-bar">
+          <button class="btn-primary" data-act="transfer" (click)="openTransfer()">{{ 'hd.co.transfer' | t }}</button>
+          <button class="btn-danger" data-act="reject-request" (click)="reject()">{{ 'common.reject' | t }}</button>
+        </div>
+      }
+    </aside>
+  </div>
+}
+
+@if (transferring()) {
+  <div class="modal-backdrop" style="z-index:1100" (click)="transferring.set(false)">
+    <div class="modal" style="max-width:560px" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ 'hd.co.transfer' | t }}</h3>
+        <button class="modal-close" (click)="transferring.set(false)">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="stack">
+          <div class="form-group">
+            <label>{{ 'hd.co.target' | t }} <span class="req">*</span></label>
+            @if (candidatesLoading()) { <span class="hint">{{ 'common.loading' | t }}</span> }
+            @else if (candidatesFailed()) {
+              <input type="number" min="1" dir="ltr" data-f="membership_id_manual" [value]="tTarget()" (input)="tTarget.set($any($event.target).value)" />
+              <span class="hint">{{ 'hd.co.manual_member' | t }}</span>
+            }
+            @else if (!candidates().length) { <span class="hint">{{ 'hd.co.no_candidates' | t }}</span> }
+            @else {
+              <select data-f="membership_id" (change)="tTarget.set($any($event.target).value)">
+                <option value="">—</option>
+                @for (m of candidates(); track m.id) { <option [value]="m.id">{{ candidateLabel(m) }}</option> }
+              </select>
+            }
+          </div>
+          <div class="form-group">
+            <label>{{ 'hd.mem.reason' | t }} <span class="optional">{{ 'common.optional' | t }}</span></label>
+            <textarea rows="2" maxlength="1000" [value]="tReason()" (input)="tReason.set($any($event.target).value)"></textarea>
+          </div>
+          <div class="notice info">{{ 'hd.co.transfer_note' | t }}</div>
+        </div>
+        @if (tError()) { <div class="form-error">{{ tError()! | t }}</div> }
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="transferring.set(false)">{{ 'common.cancel' | t }}</button>
+        <button class="btn-primary" data-act="submit-transfer" [disabled]="tSaving() || (!candidates().length && !candidatesFailed())" (click)="submitTransfer()">{{ (tSaving() ? 'common.saving' : 'hd.co.transfer') | t }}</button>
+      </div>
+    </div>
+  </div>
+}

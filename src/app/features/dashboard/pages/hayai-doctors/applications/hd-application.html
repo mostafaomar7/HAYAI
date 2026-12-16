@@ -1,0 +1,228 @@
+<div class="page-container">
+  <a class="crumb" routerLink="/dashboard/hayai-doctors/applications">{{ back() }} {{ 'hd.app.title' | t }}</a>
+
+  @if (loading()) {
+    <div class="card"><div class="card-body table-hint">{{ 'common.loading' | t }}</div></div>
+  } @else if (failed() || !app()) {
+    <div class="card"><div class="card-body table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></div></div>
+  } @else {
+    @let a = app()!;
+    <div class="card">
+      <div class="card-head">
+        <div class="head-line">
+          @if (a.doctor.profile_image) { <img class="avatar" style="width:52px;height:52px" [src]="a.doctor.profile_image" alt="" /> }
+          <div>
+            <h2>{{ a.doctor.name }}</h2>
+            <span class="sub">{{ pick(a.specialty) }} · {{ a.doctor.specialty || '—' }} @if (a.doctor.grade) { · {{ a.doctor.grade }} } @if (a.doctor.years_of_experience) { · {{ 'hd.app.years' | t : { n: a.doctor.years_of_experience } }} }</span>
+            <div style="margin-top:6px">
+              <span class="pill" data-status [ngClass]="'pill-' + a.status">{{ label('application_statuses', a.status, a.status_label) }}</span>
+              @if (a.headline) { <span class="sub" style="display:inline;margin-inline-start:8px">{{ a.headline }}</span> }
+            </div>
+          </div>
+        </div>
+        @if (canManage() && isOpen()) {
+          <div class="action-bar">
+            <button class="btn-success" data-act="approve" (click)="open('approve')">{{ 'hd.app.approve' | t }}</button>
+            <button class="btn-secondary" data-act="documents" (click)="open('documents')">{{ 'hd.app.request_documents' | t }}</button>
+            <button class="btn-secondary" data-act="interview" (click)="open('interview')">{{ 'hd.app.require_interview' | t }}</button>
+            <button class="btn-danger" data-act="reject" (click)="open('reject')">{{ 'common.reject' | t }}</button>
+          </div>
+        }
+      </div>
+
+      @if (a.rejection_reason || a.admin_note || a.interview_at || a.interview_note || a.requested_documents?.length) {
+        <div class="section">
+          <h3>{{ 'hd.app.decision' | t }}</h3>
+          <dl class="kv">
+            @if (a.rejection_reason) { <dt>{{ 'hd.app.rejection_reason' | t }}</dt><dd>{{ a.rejection_reason }}</dd> }
+            @if (a.requested_documents?.length) {
+              <dt>{{ 'hd.app.requested_documents' | t }}</dt>
+              <dd>@for (d of a.requested_documents; track d.key; let last = $last) { {{ d.name }}<span class="mono-key" dir="ltr"> ({{ d.key }})</span>@if (!last) {، } }</dd>
+            }
+            @if (a.interview_at) { <dt>{{ 'hd.app.interview_at' | t }}</dt><dd><bdi dir="ltr">{{ when(a.interview_at) }}</bdi></dd> }
+            @if (a.interview_note) { <dt>{{ 'hd.app.interview_note' | t }}</dt><dd>{{ a.interview_note }}</dd> }
+            @if (a.admin_note) { <dt>{{ 'hd.app.admin_note' | t }}</dt><dd>{{ a.admin_note }}</dd> }
+            @if (a.reviewed_at) { <dt>{{ 'hd.app.reviewed' | t }}</dt><dd><bdi dir="ltr">{{ when(a.reviewed_at) }}</bdi> · {{ a.reviewed_by?.name || '—' }}</dd> }
+          </dl>
+        </div>
+      }
+
+      <div class="section two-col">
+        <div>
+          <h3>{{ 'hd.app.answers' | t }}</h3>
+          <dl class="kv">
+            <dt>{{ 'hd.app.submitted_at' | t }}</dt><dd><bdi dir="ltr">{{ when(a.submitted_at) }}</bdi></dd>
+            <dt>{{ 'hd.app.years_in_field' | t }}</dt><dd>{{ num(a.years_in_field) }}</dd>
+            <dt>{{ 'hd.app.cases_handled' | t }}</dt><dd>{{ num(a.cases_handled) }}</dd>
+            <dt>{{ 'hd.app.case_types' | t }}</dt><dd>{{ caseTypes(a) }}</dd>
+            <dt>{{ 'hd.app.age_groups' | t }}</dt><dd>{{ listOf('age_groups', a.age_groups) }}</dd>
+            <dt>{{ 'hd.app.consultation_types' | t }}</dt><dd>{{ listOf('consultation_types', a.consultation_types) }}</dd>
+            <dt>{{ 'hd.app.online_follow_up' | t }}</dt><dd>{{ (a.online_follow_up ? 'common.yes' : 'common.no') | t }}</dd>
+            <dt>{{ 'hd.mem.max_daily' | t }}</dt><dd>{{ num(a.max_daily_requests) }}</dd>
+            <dt>{{ 'hd.mem.max_active' | t }}</dt><dd>{{ num(a.max_active_cases) }}</dd>
+            <dt>{{ 'hd.app.terms' | t }}</dt><dd>{{ a.terms_version || '—' }} @if (a.terms_accepted_at) { · <bdi dir="ltr">{{ when(a.terms_accepted_at) }}</bdi> }</dd>
+          </dl>
+          @if (a.specialty_qualifications) {
+            <h3 style="margin-top:16px">{{ 'hd.app.qualifications' | t }}</h3>
+            <p style="white-space:pre-wrap;font-size:13px;margin:0">{{ a.specialty_qualifications }}</p>
+          }
+        </div>
+        <div>
+          <h3>{{ 'hd.app.profile' | t }}</h3>
+          <p class="hint" style="margin-top:0">{{ 'hd.app.profile_hint' | t }}</p>
+          <dl class="kv">
+            @for (r of profileRows(a); track r.key) { <dt>{{ humanKey(r.key) }}</dt><dd>{{ r.value }}</dd> }
+            @empty { <dt>—</dt><dd></dd> }
+          </dl>
+        </div>
+      </div>
+
+      <div class="section two-col">
+        <div>
+          <h3>{{ 'hd.app.schedule' | t }}</h3>
+          <table class="data-table">
+            <tbody>
+              @for (s of a.schedule ?? []; track $index) {
+                <tr><td>{{ dayName(s.day_of_week) | t }}</td><td dir="ltr" class="num">{{ s.start_time }} – {{ s.end_time }}</td></tr>
+              } @empty { <tr><td class="table-hint">—</td></tr> }
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3>{{ 'hd.app.prices' | t }}</h3>
+          <table class="data-table">
+            <tbody>
+              @for (p of a.prices ?? []; track $index) {
+                <tr><td>{{ lk('consultation_types', p.consultation_type) }}</td><td class="num">{{ num(p.amount) }} {{ p.currency || 'EGP' }}</td></tr>
+              } @empty { <tr><td class="table-hint">—</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>{{ 'hd.app.documents' | t }}</h3>
+        <ul class="doc-list">
+          @for (d of a.documents ?? []; track d.id) {
+            <li [attr.data-doc]="d.id">
+              <span>{{ d.name || d.key || d.file_name }} <span class="sub">{{ d.file_name }} @if (d.uploaded_at) { · <bdi dir="ltr">{{ when(d.uploaded_at) }}</bdi> }</span></span>
+              <button class="link-btn" [disabled]="downloading() !== null" (click)="openDocument(d)">{{ (downloading() === d.id ? 'common.loading' : 'hd.app.open_document') | t }}</button>
+            </li>
+          } @empty { <li class="hint">{{ 'hd.app.no_documents' | t }}</li> }
+        </ul>
+        <p class="hint">{{ 'hd.app.documents_hint' | t }}</p>
+      </div>
+    </div>
+  }
+</div>
+
+@if (action(); as act) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal" style="max-width:560px" (click)="$event.stopPropagation()" [attr.data-modal]="act">
+      <div class="modal-head">
+        <h3>{{ 'hd.app.modal.' + act | t }}</h3>
+        <button class="modal-close" (click)="close()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="stack">
+          @switch (act) {
+            @case ('approve') {
+              <div class="two-col">
+                <div class="form-group">
+                  <label>{{ 'hd.mem.team' | t }}</label>
+                  <select data-f="care_team_id" [value]="aTeam()" (change)="aTeam.set($any($event.target).value)">
+                    <option value="">{{ 'hd.mem.no_team' | t }}</option>
+                    @for (t of teams(); track t.id) { <option [value]="t.id" [selected]="aTeam() === '' + t.id">{{ pick(t) }}</option> }
+                  </select>
+                  @if (errors()['care_team_id']; as e) { <span class="field-error">{{ e | t }}</span> }
+                </div>
+                <div class="form-group">
+                  <label>{{ 'common.role' | t }}</label>
+                  <select data-f="role" [value]="aRole()" (change)="aRole.set($any($event.target).value)">
+                    @for (r of roles; track r) { <option [value]="r" [selected]="aRole() === r">{{ lk('roles', r) }}</option> }
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>{{ 'hd.mem.max_daily' | t }}</label>
+                  <input type="number" min="0" dir="ltr" data-f="max_daily_requests" [value]="aDaily()" (input)="aDaily.set($any($event.target).value)" />
+                  @if (errors()['max_daily_requests']; as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.app.proposed_default' | t }}</span> }
+                </div>
+                <div class="form-group">
+                  <label>{{ 'hd.mem.max_active' | t }}</label>
+                  <input type="number" min="0" dir="ltr" data-f="max_active_cases" [value]="aActive()" (input)="aActive.set($any($event.target).value)" />
+                  @if (errors()['max_active_cases']; as e) { <span class="field-error">{{ e | t }}</span> }
+                </div>
+                <div class="form-group">
+                  <label>{{ 'hd.mem.title_en' | t }} <span class="optional">{{ 'common.optional' | t }}</span></label>
+                  <input type="text" dir="ltr" maxlength="150" [value]="aTitleEn()" (input)="aTitleEn.set($any($event.target).value)" />
+                </div>
+                <div class="form-group">
+                  <label>{{ 'hd.mem.title_ar' | t }} <span class="optional">{{ 'common.optional' | t }}</span></label>
+                  <input type="text" dir="rtl" maxlength="150" [value]="aTitleAr()" (input)="aTitleAr.set($any($event.target).value)" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.app.admin_note' | t }} <span class="optional">{{ 'common.optional' | t }}</span></label>
+                <textarea rows="2" maxlength="1000" [value]="aNote()" (input)="aNote.set($any($event.target).value)"></textarea>
+              </div>
+              <div class="notice info">{{ 'hd.app.approve_note' | t }}</div>
+            }
+            @case ('reject') {
+              <div class="form-group">
+                <label>{{ 'hd.app.rejection_reason' | t }} <span class="req">*</span></label>
+                <textarea rows="4" maxlength="2000" data-f="reason" [value]="rReason()" (input)="rReason.set($any($event.target).value)"></textarea>
+                @if (errors()['reason']; as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.app.reason_shown' | t }}</span> }
+              </div>
+            }
+            @case ('documents') {
+              @if (specialtyDocs().length) {
+                <div>
+                  <span class="hint">{{ 'hd.app.quick_add' | t }}</span>
+                  <div class="chips" style="margin-top:6px">
+                    @for (d of specialtyDocs(); track d.key) { <button type="button" class="chip-x" style="border:0;cursor:pointer" (click)="addDoc(d)">+ {{ pick(d) }}</button> }
+                  </div>
+                </div>
+              }
+              @for (d of dDocs(); track $index; let i = $index) {
+                <div class="row-edit price-row" [attr.data-req-doc]="i">
+                  <div>
+                    <input type="text" dir="ltr" class="mono-key" [placeholder]="'hd.sp.doc_key' | t" [value]="d.key" (input)="setDoc(i, 'key', $any($event.target).value)" />
+                    @if (errors()['documents.' + i + '.key']; as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                  <div>
+                    <input type="text" [placeholder]="'hd.app.doc_name' | t" [value]="d.name" (input)="setDoc(i, 'name', $any($event.target).value)" />
+                    @if (errors()['documents.' + i + '.name']; as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                  <button class="link-btn danger" (click)="removeDoc(i)">{{ 'common.remove' | t }}</button>
+                </div>
+              }
+              <button class="btn-secondary btn-sm" style="align-self:flex-start" (click)="addDoc()">{{ 'hd.sp.add_document' | t }}</button>
+              @if (errors()['documents']; as e) { <span class="field-error">{{ e | t }}</span> }
+              <div class="form-group">
+                <label>{{ 'hd.app.note_to_doctor' | t }} <span class="optional">{{ 'common.optional' | t }}</span></label>
+                <textarea rows="2" maxlength="1000" [value]="dNote()" (input)="dNote.set($any($event.target).value)"></textarea>
+              </div>
+            }
+            @case ('interview') {
+              <div class="form-group">
+                <label>{{ 'hd.app.interview_at' | t }} <span class="optional">{{ 'common.optional' | t }}</span></label>
+                <input type="datetime-local" dir="ltr" data-f="interview_at" [value]="iAt()" (input)="iAt.set($any($event.target).value)" />
+                @if (errors()['interview_at']; as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.cairo_time' | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.app.note_to_doctor' | t }} <span class="optional">{{ 'common.optional' | t }}</span></label>
+                <textarea rows="3" maxlength="1000" [value]="iNote()" (input)="iNote.set($any($event.target).value)"></textarea>
+              </div>
+            }
+          }
+          <span class="hint">{{ 'hd.app.doctor_notified' | t }}</span>
+        </div>
+        @if (formError()) { <div class="form-error">{{ formError()! | t }}</div> }
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="close()">{{ 'common.cancel' | t }}</button>
+        <button [class]="act === 'reject' ? 'btn-danger' : 'btn-primary'" data-act="submit" [disabled]="saving()" (click)="submit()">{{ (saving() ? 'common.saving' : 'hd.app.confirm.' + act) | t }}</button>
+      </div>
+    </div>
+  </div>
+}
