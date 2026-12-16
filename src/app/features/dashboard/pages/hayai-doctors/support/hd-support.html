@@ -1,0 +1,71 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.su.title' | t }}</h2>
+        <p class="sub">{{ 'hd.su.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area">
+        <button class="btn-secondary btn-sm" (click)="load()">{{ 'hd.refresh' | t }}</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      @for (s of states; track s) {
+        <button type="button" class="tab" [attr.data-tab]="s" [class.active]="state() === s" (click)="setState(s)">{{ 'hd.su.tab.' + s | t }}</button>
+      }
+    </div>
+    @if (!canManage()) { <div class="notice info" style="margin:12px 20px 0">{{ 'hd.su.view_only' | t }}</div> }
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>{{ 'hd.co.patient' | t }}</th>
+            <th>{{ 'hd.sp.specialty' | t }}</th>
+            <th>{{ 'hd.co.request' | t }}</th>
+            <th>{{ 'hd.su.requested_at' | t }}</th>
+            <th>{{ 'hd.su.agent' | t }}</th>
+            <th>{{ 'hd.su.last_message' | t }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="8" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="8" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else {
+            @for (r of items(); track r.id) {
+              <tr class="clickable" [attr.data-conv]="r.id" (click)="openChat(r)">
+                <td class="num">{{ r.id }}</td>
+                <td class="name-cell">{{ r.patient_name || '—' }}</td>
+                <td>{{ specNameByKey(r.specialty) }}</td>
+                <td>
+                  @if (r.care_request) {
+                    <span class="pill" [ngClass]="'pill-' + r.care_request.status">{{ requestStatus(r) }}</span>
+                    <span class="sub">#{{ r.care_request.id }} · {{ (r.care_request.has_doctor ? 'hd.su.has_doctor' : 'hd.su.no_doctor') | t }}</span>
+                  } @else { — }
+                </td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(r.support_requested_at) }}</bdi></td>
+                <td>@if (r.support_agent) { {{ r.support_agent.name }} } @else { <span class="pill pill-waiting">{{ 'hd.su.unclaimed' | t }}</span> }</td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(r.last_message_at) }}</bdi></td>
+                <td>
+                  @if (canManage() && !r.support_agent) {
+                    <button class="btn-primary btn-sm" data-act="claim" [disabled]="claiming() === r.id" (click)="claim(r, $event)">{{ 'hd.su.claim' | t }}</button>
+                  } @else {
+                    <a class="link-btn" [routerLink]="['/dashboard/hayai-doctors/support', r.id]" (click)="$event.stopPropagation()">{{ 'hd.su.open' | t }}</a>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="table-hint">{{ 'hd.su.empty.' + state() | t }}</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+  </div>
+</div>

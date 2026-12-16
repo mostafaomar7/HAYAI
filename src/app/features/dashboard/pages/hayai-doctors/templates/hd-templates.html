@@ -1,0 +1,213 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.tpl.title' | t }}</h2>
+        <p class="sub">{{ 'hd.tpl.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area filters">
+        <label class="field">
+          <span>{{ 'hd.tpl.kind' | t }}</span>
+          <select data-filter="kind" (change)="setFilter('kind', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (k of kinds; track k) { <option [value]="k" [selected]="kind() === k">{{ 'hd.tpl.k.' + k | t }}</option> }
+          </select>
+        </label>
+        @if (specs().length) {
+          <label class="field">
+            <span>{{ 'hd.sp.specialty' | t }}</span>
+            <select data-filter="specialty" (change)="setFilter('specialtyId', $any($event.target).value)">
+              <option value="">{{ 'common.all' | t }}</option>
+              @for (s of specs(); track s.id) { <option [value]="s.id" [selected]="specialtyId() === '' + s.id">{{ pick(s) }}</option> }
+            </select>
+          </label>
+        }
+        <label class="field">
+          <span>{{ 'common.status' | t }}</span>
+          <select data-filter="active" (change)="setFilter('active', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            <option value="1" [selected]="active() === '1'">{{ 'common.active' | t }}</option>
+            <option value="0" [selected]="active() === '0'">{{ 'common.inactive' | t }}</option>
+          </select>
+        </label>
+        @if (canManage()) { <button class="btn-primary" data-act="new-template" (click)="open('new')">{{ 'hd.tpl.add' | t }}</button> }
+      </div>
+    </div>
+    <div class="notice info" style="margin:12px 20px 0">{{ 'hd.tpl.copy_note' | t }}</div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'hd.tpl.template' | t }}</th>
+            <th>{{ 'hd.tpl.kind' | t }}</th>
+            <th>{{ 'hd.sp.specialty' | t }}</th>
+            <th>{{ 'hd.tpl.schedule' | t }}</th>
+            <th>{{ 'common.active' | t }}</th>
+            <th>{{ 'common.updated_at' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="7" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else {
+            @for (t of items(); track t.id) {
+              <tr [attr.data-tpl]="t.key">
+                <td class="name-cell">{{ pick(t, 'title') || t.key }}<span class="sub mono-key" dir="ltr">{{ t.key }}</span></td>
+                <td>{{ 'hd.tpl.k.' + t.kind | t }}</td>
+                <td>{{ specName(t.care_specialty_id) }}</td>
+                <td>{{ scheduleText(t) }}</td>
+                <td>
+                  <label class="switch" [class.readonly]="!canManage()">
+                    <input type="checkbox" data-f="row_active" [checked]="t.is_active" [disabled]="!canManage() || busyId() === t.id" (change)="toggle(t, $any($event.target))" />
+                  </label>
+                </td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(t.updated_at) }}</bdi></td>
+                <td>
+                  <div class="row-actions">
+                    <button class="link-btn" data-act="edit" (click)="open(t)">{{ (canManage() ? 'common.edit' : 'common.view') | t }}</button>
+                    @if (canManage()) { <button class="link-btn danger" data-act="delete" (click)="remove(t)">{{ 'common.delete' | t }}</button> }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="table-hint">{{ 'hd.tpl.empty' | t }}</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+  </div>
+</div>
+
+@if (form(); as f) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal wide" style="max-width:860px" (click)="$event.stopPropagation()" data-modal="template">
+      <div class="modal-head">
+        <h3>{{ (editing() === 'new' ? 'hd.tpl.add' : (canManage() ? 'hd.tpl.edit' : 'hd.tpl.template')) | t }}</h3>
+        <button class="modal-close" (click)="close()">×</button>
+      </div>
+      <div class="modal-body">
+        <fieldset [disabled]="!canManage()" style="border:0;padding:0;margin:0">
+          <div class="three-col">
+            <div class="form-group">
+              <label>{{ 'hd.key' | t }} <span class="req">*</span></label>
+              <input type="text" dir="ltr" class="mono-key" maxlength="64" data-f="key" [value]="f.key" (input)="set('key', $any($event.target).value)" />
+              @if (err('key'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.tpl.key_hint' | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.tpl.kind' | t }} <span class="req">*</span></label>
+              <select data-f="kind" (change)="set('kind', $any($event.target).value)">
+                @for (k of kinds; track k) { <option [value]="k" [selected]="f.kind === k">{{ 'hd.tpl.k.' + k | t }}</option> }
+              </select>
+              @if (err('kind'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.sp.specialty' | t }}</label>
+              @if (specs().length) {
+                <select data-f="care_specialty_id" (change)="set('care_specialty_id', $any($event.target).value)">
+                  <option value="">{{ 'hd.all_specialties' | t }}</option>
+                  @for (s of specs(); track s.id) { <option [value]="s.id" [selected]="f.care_specialty_id === '' + s.id">{{ pick(s) }}</option> }
+                </select>
+              } @else {
+                <input type="number" min="1" dir="ltr" data-f="care_specialty_id" [placeholder]="'hd.all_specialties' | t" [value]="f.care_specialty_id" (input)="set('care_specialty_id', $any($event.target).value)" />
+              }
+              @if (err('care_specialty_id'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+          <div class="two-col">
+            <div class="form-group">
+              <label>{{ 'hd.tpl.title_en' | t }}</label>
+              <input type="text" dir="ltr" maxlength="150" data-f="title_en" [value]="f.title_en" (input)="set('title_en', $any($event.target).value)" />
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.tpl.title_ar' | t }}</label>
+              <input type="text" dir="rtl" maxlength="150" data-f="title_ar" [value]="f.title_ar" (input)="set('title_ar', $any($event.target).value)" />
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.tpl.body_en' | t }} <span class="req">*</span></label>
+              <textarea rows="4" dir="ltr" maxlength="2000" data-f="body_en" [value]="f.body_en" (input)="set('body_en', $any($event.target).value)"></textarea>
+              @if (err('body_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.tpl.body_ar' | t }} <span class="req">*</span></label>
+              <textarea rows="4" dir="rtl" maxlength="2000" data-f="body_ar" [value]="f.body_ar" (input)="set('body_ar', $any($event.target).value)"></textarea>
+              @if (err('body_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+
+          <h4 class="sub-h">{{ 'hd.tpl.schedule' | t }}</h4>
+          <div class="three-col">
+            <div class="form-group">
+              <label>{{ 'hd.tpl.schedule_kind' | t }}</label>
+              <select data-f="schedule_kind" (change)="set('schedule_kind', $any($event.target).value)">
+                <option value="">{{ 'hd.tpl.no_schedule' | t }}</option>
+                @for (k of scheduleKinds; track k) { <option [value]="k" [selected]="f.schedule_kind === k">{{ 'hd.tpl.sk.' + k | t }}</option> }
+              </select>
+            </div>
+            @if (f.schedule_kind) {
+              <div class="form-group">
+                <label>{{ 'hd.tpl.time_of_day' | t }}</label>
+                <input type="time" dir="ltr" data-f="time_of_day" [value]="f.time_of_day" (input)="set('time_of_day', $any($event.target).value)" />
+                <span class="hint">{{ 'hd.cairo_time' | t }}</span>
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.tpl.every_days' | t }}</label>
+                <input type="number" min="1" max="365" dir="ltr" data-f="every_days" [value]="f.every_days" (input)="set('every_days', $any($event.target).value)" />
+                @if (err('schedule.every_days'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            }
+          </div>
+          @if (f.schedule_kind === 'weekly') {
+            <div class="chips" style="margin-top:4px">
+              @for (d of isoDays; track d) {
+                <label class="checkbox" style="margin:0 12px 0 0">
+                  <input type="checkbox" [attr.data-wd]="d" [checked]="f.weekdays.includes(d)" (change)="toggleDay(d, $any($event.target).checked)" /> {{ 'hd.isoday.' + d | t }}
+                </label>
+              }
+            </div>
+            @if (err('schedule.weekdays'); as e) { <span class="field-error">{{ e | t }}</span> }
+          }
+
+          <div class="section-head" style="margin-top:16px">
+            <div>
+              <h4 class="sub-h" style="margin:0">{{ 'hd.tpl.options' | t }}</h4>
+              <span class="hint">{{ 'hd.tpl.options_hint' | t }}</span>
+            </div>
+            @if (canManage() && f.options.length < 8) { <button type="button" class="btn-secondary btn-sm" data-act="add-option" (click)="addOption()">{{ 'common.add' | t }}</button> }
+          </div>
+          @for (o of f.options; track $index; let i = $index) {
+            <div class="row-edit opt-row" [attr.data-option]="i">
+              <input type="text" dir="ltr" class="mono-key" maxlength="40" [placeholder]="'hd.key' | t" [value]="o.key" (input)="setOption(i, 'key', $any($event.target).value)" />
+              <input type="text" dir="ltr" maxlength="80" [placeholder]="'hd.as.label_en' | t" [value]="o.label_en" (input)="setOption(i, 'label_en', $any($event.target).value)" />
+              <input type="text" dir="rtl" maxlength="80" [placeholder]="'hd.as.label_ar' | t" [value]="o.label_ar" (input)="setOption(i, 'label_ar', $any($event.target).value)" />
+              @if (canManage()) { <button type="button" class="link-btn danger" (click)="removeOption(i)">×</button> }
+            </div>
+            @if (err('options.' + i + '.key'); as e) { <span class="field-error">{{ e | t }}</span> }
+            @if (err('options.' + i + '.label'); as e) { <span class="field-error">{{ e | t }}</span> }
+          }
+          @if (errors()['options']; as e) { <span class="field-error">{{ e | t }}</span> }
+
+          <div class="three-col" style="margin-top:16px;align-items:end">
+            <label class="switch">
+              <input type="checkbox" data-f="is_active" [checked]="f.is_active" (change)="setActive($any($event.target).checked)" /> {{ 'common.active' | t }}
+            </label>
+            <div class="form-group">
+              <label>{{ 'hd.sp.f.sort_order' | t }}</label>
+              <input type="number" min="0" max="10000" dir="ltr" data-f="sort_order" [value]="f.sort_order" (input)="set('sort_order', $any($event.target).value)" />
+              @if (err('sort_order'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+        </fieldset>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="close()">{{ (canManage() ? 'common.cancel' : 'common.close') | t }}</button>
+        @if (canManage()) { <button class="btn-primary" data-act="save-template" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button> }
+      </div>
+    </div>
+  </div>
+}

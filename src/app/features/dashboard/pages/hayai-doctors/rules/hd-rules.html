@@ -1,0 +1,267 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.rule.title' | t }}</h2>
+        <p class="sub">{{ 'hd.rule.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area filters">
+        <label class="field">
+          <span>{{ 'hd.rule.event' | t }}</span>
+          <select data-filter="event" (change)="setFilter('event', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (ev of events(); track ev) { <option [value]="ev" [selected]="event() === ev">{{ eventName(ev) }}</option> }
+          </select>
+        </label>
+        @if (specs().length) {
+          <label class="field">
+            <span>{{ 'hd.sp.specialty' | t }}</span>
+            <select data-filter="specialty" (change)="setFilter('specialtyId', $any($event.target).value)">
+              <option value="">{{ 'common.all' | t }}</option>
+              @for (s of specs(); track s.id) { <option [value]="s.id" [selected]="specialtyId() === '' + s.id">{{ pick(s) }}</option> }
+            </select>
+          </label>
+        }
+        <label class="field">
+          <span>{{ 'common.status' | t }}</span>
+          <select data-filter="active" (change)="setFilter('active', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            <option value="1" [selected]="active() === '1'">{{ 'common.active' | t }}</option>
+            <option value="0" [selected]="active() === '0'">{{ 'common.inactive' | t }}</option>
+          </select>
+        </label>
+        @if (canManage()) { <button class="btn-primary" data-act="new-rule" (click)="open('new')">{{ 'hd.rule.add' | t }}</button> }
+      </div>
+    </div>
+    <div class="notice info" style="margin:12px 20px 0">{{ 'hd.rule.live_note' | t }}</div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'hd.key' | t }}</th>
+            <th>{{ 'hd.rule.event' | t }}</th>
+            <th>{{ 'hd.rule.action' | t }}</th>
+            <th>{{ 'hd.sp.specialty' | t }}</th>
+            <th>{{ 'hd.rule.delay' | t }}</th>
+            <th>{{ 'hd.rule.runs' | t }}</th>
+            <th>{{ 'common.active' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="8" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="8" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else {
+            @for (r of items(); track r.id) {
+              <tr [attr.data-rule]="r.key">
+                <td><span class="mono-key" dir="ltr">{{ r.key }}</span></td>
+                <td>{{ eventName(r.event, r.event_label) }} @if (!isLive(r.event)) { <span class="pill pill-later">{{ 'hd.rule.not_active_yet' | t }}</span> }</td>
+                <td>{{ actionName(r.action, r.action_label) }}</td>
+                <td>{{ specName(r.care_specialty_id) }}</td>
+                <td class="num">{{ r.delay_minutes ? mins(r.delay_minutes) : ('hd.rule.immediately' | t) }}</td>
+                <td class="num"><button class="link-btn" data-act="runs" (click)="openRuns(r)">{{ num(r.runs_count ?? 0) }}</button></td>
+                <td>
+                  <label class="switch" [class.readonly]="!canManage()">
+                    <input type="checkbox" data-f="row_active" [checked]="r.is_active" [disabled]="!canManage() || busyId() === r.id" (change)="toggle(r, $any($event.target))" />
+                  </label>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <button class="link-btn" data-act="edit" (click)="open(r)">{{ (canManage() ? 'common.edit' : 'common.view') | t }}</button>
+                    @if (canManage()) { <button class="link-btn danger" data-act="delete" (click)="remove(r)">{{ 'common.delete' | t }}</button> }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="table-hint">{{ 'hd.rule.empty' | t }}</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+  </div>
+</div>
+
+@if (form(); as f) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal wide" style="max-width:860px" (click)="$event.stopPropagation()" data-modal="rule">
+      <div class="modal-head">
+        <h3>{{ (editing() === 'new' ? 'hd.rule.add' : (canManage() ? 'hd.rule.edit' : 'hd.rule.rule')) | t }}</h3>
+        <button class="modal-close" (click)="close()">×</button>
+      </div>
+      <div class="modal-body rule-form">
+        <fieldset [disabled]="!canManage()" style="border:0;padding:0;margin:0">
+          <div class="three-col">
+            <div class="form-group">
+              <label>{{ 'hd.key' | t }} <span class="req">*</span></label>
+              <input type="text" dir="ltr" class="mono-key" maxlength="64" data-f="key" [value]="f.key" (input)="set('key', $any($event.target).value)" />
+              @if (err('key'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.rule.event' | t }} <span class="req">*</span></label>
+              <select data-f="event" (change)="set('event', $any($event.target).value)">
+                @for (ev of events(); track ev) {
+                  <option [value]="ev" [selected]="f.event === ev">{{ eventName(ev) }}{{ isLive(ev) ? '' : ' — ' + ('hd.rule.not_active_yet' | t) }}</option>
+                }
+              </select>
+              @if (!isLive(f.event)) { <span class="hint">{{ 'hd.rule.later_hint' | t }}</span> }
+              @if (f.event === 'doctor_no_reply') { <span class="hint">{{ 'hd.rule.no_reply_hint' | t }}</span> }
+              @if (err('event'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.rule.action' | t }} <span class="req">*</span></label>
+              <select data-f="action" (change)="set('action', $any($event.target).value)">
+                @for (a of actions; track a) { <option [value]="a" [selected]="f.action === a">{{ actionName(a) }}</option> }
+              </select>
+              @if (err('action'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.sp.specialty' | t }}</label>
+              @if (specs().length) {
+                <select data-f="care_specialty_id" (change)="set('care_specialty_id', $any($event.target).value)">
+                  <option value="">{{ 'hd.all_specialties' | t }}</option>
+                  @for (s of specs(); track s.id) { <option [value]="s.id" [selected]="f.care_specialty_id === '' + s.id">{{ pick(s) }}</option> }
+                </select>
+              } @else {
+                <input type="number" min="1" dir="ltr" data-f="care_specialty_id" [placeholder]="'hd.all_specialties' | t" [value]="f.care_specialty_id" (input)="set('care_specialty_id', $any($event.target).value)" />
+              }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.rule.delay_minutes' | t }}</label>
+              <input type="number" min="0" max="43200" dir="ltr" data-f="delay_minutes" [value]="f.delay_minutes" (input)="set('delay_minutes', $any($event.target).value)" />
+              @if (err('delay_minutes'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.rule.delay_hint' | t }}</span> }
+            </div>
+            @if (f.action === 'doctor_task') {
+              <div class="form-group">
+                <label>{{ 'hd.rule.task_type' | t }} <span class="req">*</span></label>
+                <select data-f="task_type" (change)="set('task_type', $any($event.target).value)">
+                  <option value="">—</option>
+                  @for (tt of taskTypes; track tt) { <option [value]="tt" [selected]="f.task_type === tt">{{ 'hd.rule.task.' + tt | t }}</option> }
+                </select>
+                @if (err('options.task_type'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            }
+          </div>
+
+          <h4 class="sub-h">{{ 'hd.rule.conditions' | t }}</h4>
+          <div class="chips">
+            @for (s of statuses; track s) {
+              <label class="checkbox" style="margin:0 12px 0 0">
+                <input type="checkbox" [attr.data-status]="s" [checked]="f.statuses.includes(s)" (change)="toggleStatus(s, $any($event.target).checked)" /> {{ lk('request_statuses', s) }}
+              </label>
+            }
+          </div>
+          <span class="hint block">{{ 'hd.rule.statuses_hint' | t }}</span>
+          <div class="form-group" style="max-width:220px;margin-top:8px">
+            <label>{{ 'hd.rule.days' | t }}</label>
+            <input type="number" min="1" max="60" dir="ltr" data-f="days" [value]="f.days" (input)="set('days', $any($event.target).value)" />
+            @if (err('conditions.days'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.rule.days_hint' | t }}</span> }
+          </div>
+
+          <h4 class="sub-h">{{ 'hd.rule.message' | t }}</h4>
+          <div class="two-col">
+            <div class="form-group">
+              <label>{{ 'hd.rule.message_en' | t }} @if (f.action === 'assistant_message') { <span class="req">*</span> }</label>
+              <textarea rows="3" dir="ltr" maxlength="2000" data-f="message_en" [value]="f.message_en" (input)="set('message_en', $any($event.target).value)"></textarea>
+              @if (err('message_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.rule.message_ar' | t }} @if (f.action === 'assistant_message') { <span class="req">*</span> }</label>
+              <textarea rows="3" dir="rtl" maxlength="2000" data-f="message_ar" [value]="f.message_ar" (input)="set('message_ar', $any($event.target).value)"></textarea>
+              @if (err('message_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+          <span class="hint block">{{ 'hd.rule.placeholders' | t }}</span>
+
+          <div class="section-head" style="margin-top:16px">
+            <div>
+              <h4 class="sub-h" style="margin:0">{{ 'hd.rule.buttons' | t }}</h4>
+              <span class="hint">{{ 'hd.rule.buttons_hint' | t }}</span>
+            </div>
+            @if (canManage() && f.buttons.length < 8) { <button type="button" class="btn-secondary btn-sm" data-act="add-button" (click)="addButton()">{{ 'common.add' | t }}</button> }
+          </div>
+          @for (b of f.buttons; track $index; let i = $index) {
+            <div class="row-edit btn-row" [attr.data-button]="i">
+              <select data-f="button_key" (change)="setButton(i, 'key', $any($event.target).value)">
+                <option value="">—</option>
+                @for (k of buttonKeys; track k) { <option [value]="k" [selected]="b.key === k">{{ buttonName(k) }}</option> }
+                @if (b.key && !buttonKeys.includes(b.key)) { <option [value]="b.key" selected>{{ b.key }} ({{ 'hd.rule.unknown_key' | t }})</option> }
+              </select>
+              <input type="text" dir="ltr" maxlength="80" [placeholder]="'hd.as.label_en' | t" [value]="b.label_en" (input)="setButton(i, 'label_en', $any($event.target).value)" />
+              <input type="text" dir="rtl" maxlength="80" [placeholder]="'hd.as.label_ar' | t" [value]="b.label_ar" (input)="setButton(i, 'label_ar', $any($event.target).value)" />
+              @if (canManage()) { <button type="button" class="link-btn danger" (click)="removeButton(i)">×</button> }
+            </div>
+            @if (err('options.buttons.' + i + '.key'); as e) { <span class="field-error">{{ e | t }}</span> }
+            @if (err('options.buttons.' + i + '.label'); as e) { <span class="field-error">{{ e | t }}</span> }
+          }
+
+          <div class="three-col" style="margin-top:16px;align-items:end">
+            <label class="switch">
+              <input type="checkbox" data-f="is_active" [checked]="f.is_active" (change)="setActive($any($event.target).checked)" /> {{ 'common.active' | t }}
+            </label>
+            <div class="form-group">
+              <label>{{ 'hd.sp.f.sort_order' | t }}</label>
+              <input type="number" min="0" max="10000" dir="ltr" data-f="sort_order" [value]="f.sort_order" (input)="set('sort_order', $any($event.target).value)" />
+              @if (err('sort_order'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+        </fieldset>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="close()">{{ (canManage() ? 'common.cancel' : 'common.close') | t }}</button>
+        @if (canManage()) { <button class="btn-primary" data-act="save-rule" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button> }
+      </div>
+    </div>
+  </div>
+}
+
+@if (runsOf(); as r) {
+  <div class="drawer-backdrop" (click)="closeRuns()">
+    <aside class="drawer" style="width:min(760px,100%)" (click)="$event.stopPropagation()" data-drawer="runs">
+      <div class="drawer-head">
+        <h3>{{ 'hd.rule.runs_of' | t : { key: r.key } }}</h3>
+        <button class="modal-close" (click)="closeRuns()">×</button>
+      </div>
+      <div class="section">
+        <div class="filters">
+          <label class="field">
+            <span>{{ 'common.status' | t }}</span>
+            <select data-filter="run_status" (change)="setRunsStatus($any($event.target).value)">
+              <option value="">{{ 'common.all' | t }}</option>
+              @for (s of runStatuses; track s) { <option [value]="s" [selected]="runsStatus() === s">{{ 'hd.rule.run.' + s | t }}</option> }
+            </select>
+          </label>
+        </div>
+        <p class="hint">{{ 'hd.rule.runs_hint' | t }}</p>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>{{ 'hd.co.request' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'hd.rule.result' | t }}</th><th>{{ 'hd.rule.due_at' | t }}</th><th>{{ 'hd.rule.created' | t }}</th></tr></thead>
+          <tbody>
+            @if (runsLoading()) {
+              <tr><td colspan="6" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+            } @else if (runsFailed()) {
+              <tr><td colspan="6" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="loadRuns()">{{ 'common.retry' | t }}</button></td></tr>
+            } @else {
+              @for (x of runs(); track x.id) {
+                <tr [attr.data-run]="x.id">
+                  <td class="num">{{ x.id }}</td>
+                  <td class="num">{{ x.care_request_id ? '#' + x.care_request_id : '—' }}@if (x.subject_type) { <span class="sub">{{ x.subject_type }} #{{ x.subject_id }}</span> }</td>
+                  <td><span class="pill" [ngClass]="'pill-' + x.status">{{ 'hd.rule.run.' + x.status | t }}</span></td>
+                  <td class="text-cell">{{ resultText(x.result) }}</td>
+                  <td class="nowrap"><bdi dir="ltr">{{ when(x.due_at) }}</bdi></td>
+                  <td class="nowrap"><bdi dir="ltr">{{ when(x.created_at) }}</bdi></td>
+                </tr>
+              } @empty { <tr><td colspan="6" class="table-hint">{{ 'hd.rule.no_runs' | t }}</td></tr> }
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination [page]="runsPage()" [perPage]="20" [total]="runsTotal()" (pageChange)="runsGoTo($event)" />
+    </aside>
+  </div>
+}

@@ -48,6 +48,10 @@ export const MENU_ITEMS: MenuItem[] = [
       { id: 'HdSpecialties', label: 'menu.hd.specialties', route: '/dashboard/hayai-doctors/specialties', area: 'hayai_doctors' },
       { id: 'HdApplications', label: 'menu.hd.applications', route: '/dashboard/hayai-doctors/applications', area: 'hayai_doctors' },
       { id: 'HdMembers', label: 'menu.hd.members', route: '/dashboard/hayai-doctors/members', area: 'hayai_doctors' },
+      { id: 'HdTemplates', label: 'menu.hd.templates', route: '/dashboard/hayai-doctors/templates', area: 'hayai_doctors' },
+      { id: 'HdRules', label: 'menu.hd.rules', route: '/dashboard/hayai-doctors/rules', area: 'hayai_doctors' },
+      { id: 'HdPathways', label: 'menu.hd.pathways', route: '/dashboard/hayai-doctors/pathways', area: 'hayai_doctors_content' },
+      { id: 'HdSupport', label: 'menu.hd.support', route: '/dashboard/hayai-doctors/support', area: 'hayai_doctors_support' },
       { id: 'HdCoordination', label: 'menu.hd.coordination', route: '/dashboard/hayai-doctors/coordination', area: 'hayai_doctors_coordination' },
     ]
   },

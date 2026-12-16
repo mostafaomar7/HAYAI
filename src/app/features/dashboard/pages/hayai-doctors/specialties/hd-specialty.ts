@@ -17,8 +17,13 @@ import { UsersService } from '../../../../../core/services/users.service';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
 import { debounce } from '../../../../../shared/utils/debounce.util';
 import { HdPage, SNAKE_KEY, intOrNull, textOrNull } from '../hd-shared';
+import { HdAssistantPanel } from './hd-assistant';
+import { HdPolicyPanel } from './hd-policy';
 
-type Tab = 'general' | 'eligibility' | 'capabilities' | 'placements' | 'teams' | 'invitations';
+type Tab = 'general' | 'eligibility' | 'capabilities' | 'placements' | 'assistant' | 'timeline' | 'teams' | 'invitations';
+
+/** The four capabilities that change what the apps can do from phase 1B (help text on the switch). */
+const CAP_HELP = ['realtime_chat', 'smart_chatbot', 'scheduled_messages', 'follow_up_management'];
 
 const TEXT_FIELDS = [
   'name_en', 'name_ar', 'team_name_en', 'team_name_ar', 'description_en', 'description_ar',
@@ -54,7 +59,7 @@ interface DoctorPick { id: number; user_id: number | null; name: string; special
 @Component({
   selector: 'app-hd-specialty',
   standalone: true,
-  imports: [CommonModule, TPipe, RouterLink, PaginationComponent],
+  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdAssistantPanel, HdPolicyPanel],
   templateUrl: './hd-specialty.html',
   styleUrls: ['../../website/shared/website.shared.css', '../hd.css']
 })
@@ -64,6 +69,11 @@ export class HdSpecialtyPage extends HdPage {
 
   readonly switches = HD_SWITCHES;
   readonly textFields = TEXT_FIELDS;
+  readonly capHelp = CAP_HELP;
+  readonly tabs: Tab[] = ['general', 'eligibility', 'capabilities', 'placements', 'assistant', 'timeline', 'teams', 'invitations'];
+
+  /** The `smart_chatbot` capability as saved: off means no assistant whatever part A says. */
+  readonly chatbotOn = computed(() => (this.sp()?.capabilities ?? []).find(c => c.key === 'smart_chatbot')?.enabled !== false);
   readonly id = Number(this.route.snapshot.paramMap.get('id'));
 
   tab = signal<Tab>('general');

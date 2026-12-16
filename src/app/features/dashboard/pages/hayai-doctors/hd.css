@@ -84,3 +84,59 @@
 [dir=rtl] .drawer-backdrop { justify-content: flex-start; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #F3F4F6; position: sticky; top: 0; background: #fff; }
 .drawer-head h3 { margin: 0; font-size: 16px; }
+
+/* ---- phase 1B */
+.hint.block { display: block; margin-top: 4px; }
+.icon-btn { border: 1px solid #E5E7EB; background: #fff; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; color: #374151; font-size: 13px; line-height: 1; }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+.icon-btn:not(:disabled):hover { background: #F3F4F6; }
+
+.as-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+.as-main { min-width: 0; }
+.as-preview { position: sticky; top: 12px; padding: 18px 20px; border-inline-start: 1px solid #F3F4F6; }
+@media (max-width: 1100px) { .as-grid { grid-template-columns: 1fr; } .as-preview { position: static; border-inline-start: 0; border-top: 1px solid #F3F4F6; } }
+.preview-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13px; }
+.seg { display: inline-flex; border: 1px solid #E5E7EB; border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: #fff; padding: 4px 10px; font-size: 12px; cursor: pointer; color: #6B7280; }
+.seg button.on { background: #2563EB; color: #fff; }
+.phone { border: 8px solid #111827; border-radius: 28px; background: #F3F4F6; overflow: hidden; min-height: 420px; display: flex; flex-direction: column; }
+.phone-bar { background: #0F766E; color: #fff; font-size: 13px; font-weight: 700; padding: 12px 14px; }
+.phone-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.bubble { background: #fff; border-radius: 14px; padding: 10px 12px; font-size: 13px; color: #111827; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 1px 2px rgba(0,0,0,.06); max-width: 92%; }
+.bubble.muted { color: #6B7280; font-style: italic; }
+.bubble.small { font-size: 12px; }
+.bubble.card-like { border: 1px dashed #0F766E; color: #0F766E; font-weight: 600; }
+.pv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pv-chip { border: 1px solid #0F766E; color: #0F766E; background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+
+.opt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.opt-list li { border: 1px solid #E5E7EB; border-radius: 10px; padding: 8px 10px; background: #fff; }
+.opt-list li.off { background: #F9FAFB; }
+.opt-list li.off .switch span { color: #9CA3AF; }
+.opt-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.opt-line .spacer { flex: 1; }
+.opt-rename { margin-top: 8px; }
+.opt-rename input, .q-card input[type=text], .q-card select, .rule-form select { padding: 7px 10px; border: 1px solid #E5E7EB; border-radius: 8px; font-size: 13px; font-family: inherit; min-width: 0; }
+
+.q-card { border: 1px solid #E5E7EB; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.q-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.q-head .spacer { flex: 1; }
+.choices { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.choice-row { grid-template-columns: 1fr 1fr 1fr auto; margin-bottom: 0; }
+.btn-row { grid-template-columns: 1.2fr 1fr 1fr auto; }
+.opt-row { grid-template-columns: 1fr 1fr 1fr auto; }
+
+.pill-draft { background: #FFFBEB; color: #B45309; }
+.pill-archived, .pill-skipped, .pill-done { background: #F1F5F9; color: #475569; }
+.pill-urgent, .pill-high, .pill-open, .pill-failed { background: #FEF2F2; color: #B91C1C; }
+.pill-acknowledged, .pill-running, .pill-claimed { background: #EFF6FF; color: #1D4ED8; }
+.pill-resolved { background: #ECFDF5; color: #047857; }
+.pill-waiting { background: #FFFBEB; color: #B45309; }
+.pill-later { background: #F1F5F9; color: #64748B; font-weight: 500; }
+.pol-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 18px; }
+.pol-grid .form-group input { max-width: 140px; }
+.text-cell { max-width: 360px; overflow-wrap: anywhere; white-space: pre-wrap; font-size: 12px; color: #374151; }
+.cap-cell { display: flex; flex-direction: column; gap: 4px; }
+.cap-help { font-size: 11.5px; line-height: 1.45; color: #6B7280; white-space: normal; }
+.sub-h { font-size: 13px; color: #374151; margin: 16px 0 8px; font-weight: 700; }
+.data-table td .btn-sm { white-space: nowrap; }

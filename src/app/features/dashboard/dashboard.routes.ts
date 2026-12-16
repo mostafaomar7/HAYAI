@@ -397,6 +397,31 @@ export const DASHBOARD_ROUTES: Routes = [
     loadComponent: () => import('./pages/hayai-doctors/members/hd-member').then(m => m.HdMemberPage)
   },
   {
+    path: 'hayai-doctors/templates',
+    data: { title: 'menu.hd.templates' },
+    loadComponent: () => import('./pages/hayai-doctors/templates/hd-templates').then(m => m.HdTemplatesPage)
+  },
+  {
+    path: 'hayai-doctors/rules',
+    data: { title: 'menu.hd.rules' },
+    loadComponent: () => import('./pages/hayai-doctors/rules/hd-rules').then(m => m.HdRulesPage)
+  },
+  {
+    path: 'hayai-doctors/pathways',
+    data: { title: 'menu.hd.pathways' },
+    loadComponent: () => import('./pages/hayai-doctors/pathways/hd-pathways').then(m => m.HdPathwaysPage)
+  },
+  {
+    path: 'hayai-doctors/support',
+    data: { title: 'menu.hd.support' },
+    loadComponent: () => import('./pages/hayai-doctors/support/hd-support').then(m => m.HdSupportPage)
+  },
+  {
+    path: 'hayai-doctors/support/:id',
+    data: { title: 'menu.hd.support' },
+    loadComponent: () => import('./pages/hayai-doctors/support/hd-support-chat').then(m => m.HdSupportChatPage)
+  },
+  {
     path: 'hayai-doctors/coordination',
     data: { title: 'menu.hd.coordination' },
     loadComponent: () => import('./pages/hayai-doctors/coordination/hd-coordination').then(m => m.HdCoordinationPage)

@@ -35,7 +35,7 @@
       </div>
 
       <div class="tabs">
-        @for (t of ['general', 'eligibility', 'capabilities', 'placements', 'teams', 'invitations']; track t) {
+        @for (t of tabs; track t) {
           <button type="button" class="tab" [attr.data-tab]="t" [class.active]="tab() === t" (click)="setTab($any(t))">{{ 'hd.sp.tab.' + t | t }}</button>
         }
       </div>
@@ -245,10 +245,13 @@
           </div>
           <div class="cap-grid">
             @for (c of list('capabilities'); track c.key) {
+              <div class="cap-cell">
               <label class="switch" [class.readonly]="!canManage()">
                 <input type="checkbox" [attr.data-cap]="c.key" [disabled]="!canManage()" [checked]="capabilityOn(c.key)" (change)="setCapability(c.key, $any($event.target).checked)" />
                 {{ pick(c) }}
               </label>
+              @if (capHelp.includes(c.key)) { <span class="hint cap-help" [attr.data-cap-help]="c.key">{{ 'hd.sp.cap_help.' + c.key | t }}</span> }
+              </div>
             }
           </div>
           @if (err('capabilities'); as e) { <span class="field-error">{{ e | t }}</span> }
@@ -270,6 +273,14 @@
           </div>
           @if (err('placements'); as e) { <span class="field-error">{{ e | t }}</span> }
         </div>
+      }
+
+      <!-- ========================================================= 1B panels -->
+      @if (tab() === 'assistant') {
+        <app-hd-assistant [specialtyId]="s.id" [teamName]="pick(s, 'team_name') || pick(s)" [capabilityOn]="chatbotOn()" />
+      }
+      @if (tab() === 'timeline') {
+        <app-hd-policy [specialtyId]="s.id" />
       }
 
       <!-- ============================================================= teams -->

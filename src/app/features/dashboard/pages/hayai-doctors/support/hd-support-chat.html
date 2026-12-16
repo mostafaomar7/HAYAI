@@ -1,0 +1,84 @@
+<div class="page-container">
+  <a class="crumb" routerLink="/dashboard/hayai-doctors/support">{{ back() }} {{ 'hd.su.title' | t }}</a>
+
+  @if (loading()) {
+    <div class="card"><div class="card-body table-hint">{{ 'common.loading' | t }}</div></div>
+  } @else if (state() === 'gone') {
+    <div class="card"><div class="card-body table-hint" data-state="gone">{{ 'hd.su.gone' | t }} <a class="link-btn" routerLink="/dashboard/hayai-doctors/support">{{ 'hd.su.back_inbox' | t }}</a></div></div>
+  } @else if (state() === 'failed') {
+    <div class="card"><div class="card-body table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="loadAll()">{{ 'common.retry' | t }}</button></div></div>
+  } @else {
+    @let r = row()!;
+    <div class="card chat-card">
+      <div class="card-head">
+        <div>
+          <h2>{{ r.patient_name || '—' }} <span class="mono-key">#{{ r.id }}</span></h2>
+          <p class="sub">
+            {{ specNameByKey(r.specialty) }}
+            @if (r.care_request) { · {{ 'hd.co.request' | t }} #{{ r.care_request.id }} · {{ label('request_statuses', r.care_request.status) }} · {{ (r.care_request.has_doctor ? 'hd.su.has_doctor' : 'hd.su.no_doctor') | t }} }
+          </p>
+          <p class="sub">
+            {{ 'hd.su.requested_at' | t }}: <bdi dir="ltr">{{ when(r.support_requested_at) }}</bdi>
+            · {{ 'hd.su.agent' | t }}: @if (r.support_agent) { <strong data-agent>{{ r.support_agent.name }}</strong> } @else { <span class="pill pill-waiting">{{ 'hd.su.unclaimed' | t }}</span> }
+          </p>
+        </div>
+        <div class="actions-area">
+          @if (canManage() && !r.support_agent) {
+            <button class="btn-primary" data-act="claim" [disabled]="claiming()" (click)="claim()">{{ (claiming() ? 'common.saving' : 'hd.su.claim') | t }}</button>
+          }
+          @if (canManage() && (canWrite() || claimedByMe())) {
+            <button class="btn-success" data-act="resolve" [disabled]="resolving()" (click)="resolve()">{{ 'hd.su.resolve' | t }}</button>
+          }
+        </div>
+      </div>
+      <div class="metadata-note" style="margin:0 20px 12px">{{ 'hd.su.handover_note' | t }}</div>
+
+      <div class="chat-scroll" #scroller data-chat>
+        @if (hasOlder() && messages().length) {
+          <div class="older"><button class="link-btn" [disabled]="olderLoading()" (click)="loadOlder()">{{ (olderLoading() ? 'common.loading' : 'hd.su.older') | t }}</button></div>
+        }
+        @for (m of messages(); track m.id) {
+          @if (m.sender_role === 'system') {
+            <div class="msg-system" [attr.data-msg]="m.seq">{{ m.body }} <span class="msg-time">{{ time(m.created_at) }}</span></div>
+          } @else {
+            <div class="msg" [class.mine]="isMine(m)" [ngClass]="'role-' + m.sender_role" [attr.data-msg]="m.seq">
+              <div class="msg-meta">{{ roleName(m) }}@if (m.sender?.name && m.sender_role === 'support') { · {{ m.sender!.name }} } <span class="msg-time">{{ time(m.created_at) }}</span></div>
+              @if (m.body) { <div class="msg-body" dir="auto">{{ m.body }}</div> }
+              @if (m.attachments?.length) {
+                <div class="msg-files">
+                  @for (a of m.attachments!; track a.id) { <button type="button" class="file-chip" (click)="openAttachment(a)">📎 {{ attName(a) }}</button> }
+                </div>
+              }
+              @if (!m.body && !m.attachments?.length) { <div class="msg-body muted">{{ 'hd.su.msg_type' | t : { type: m.type } }}</div> }
+            </div>
+          }
+        } @empty {
+          <div class="table-hint">{{ 'hd.su.no_messages' | t }}</div>
+        }
+      </div>
+
+      @if (canWrite()) {
+        <div class="composer" data-composer>
+          @if (files().length) {
+            <div class="chips" style="margin-bottom:6px">
+              @for (f of files(); track $index; let i = $index) { <span class="chip-x">{{ f.name }} <button type="button" (click)="dropFile(i)">×</button></span> }
+            </div>
+          }
+          <div class="composer-row">
+            <label class="icon-btn attach" [attr.aria-label]="'hd.su.attach' | t">📎
+              <input type="file" hidden multiple (change)="onFiles($any($event.target))" />
+            </label>
+            <textarea rows="2" maxlength="4000" dir="auto" data-f="reply" [placeholder]="'hd.su.reply_placeholder' | t" [value]="draft()" (input)="draft.set($any($event.target).value)" (keydown)="onKey($event)"></textarea>
+            <button class="btn-primary" data-act="send" [disabled]="sending() || (!draft().trim() && !files().length)" (click)="send()">{{ (sending() ? 'common.saving' : 'hd.su.send') | t }}</button>
+          </div>
+          <span class="hint">{{ 'hd.su.patient_sees' | t }}</span>
+          @if (sendError()) { <div class="form-error">{{ sendError()! | t }}</div> }
+        </div>
+      } @else {
+        <div class="composer readonly" data-readonly>
+          {{ (canManage() ? (r.support_agent ? 'hd.su.ro_other' : 'hd.su.ro_claim') : 'hd.su.ro_view') | t }}
+        </div>
+      }
+    </div>
+  }
+</div>

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, shareReplay } from 'rxjs';
+import { Observable, map, shareReplay } from 'rxjs';
 import { ApiService, PagedResult } from './api.service';
 
 /**
@@ -326,6 +326,233 @@ export interface HdCoordinationRequest {
   closed_by?: { id: number; name: string } | string | null;
 }
 
+// ------------------------------------------------- phase 1B: the assistant
+
+export const HD_ASSISTANT_OPTIONS = [
+  'request_plan', 'contact_doctor', 'book_appointment', 'follow_previous', 'send_meal_photo',
+  'request_plan_change', 'review_progress', 'prices', 'contact_support', 'other_question'
+] as const;
+
+export interface HdBilingual { key: string; label_en: string; label_ar: string; label?: string; }
+
+export interface HdIntakeQuestion {
+  key: string;
+  label_en: string;
+  label_ar: string;
+  type: 'text' | 'number' | 'choice';
+  options?: HdBilingual[];
+}
+
+export interface HdAssistantConfig {
+  enabled: boolean;
+  welcome_en: string | null;
+  welcome_ar: string | null;
+  options: string[];
+  /** A map on write; the API answers `[]` when nothing is renamed. */
+  option_labels: Record<string, { en?: string | null; ar?: string | null }> | [];
+  intake_questions: HdIntakeQuestion[];
+  working_hours_en: string | null;
+  working_hours_ar: string | null;
+  languages: ('ar' | 'en')[];
+  intent_ai: boolean;
+  medical_ai: { enabled: boolean; module: string | null };
+  handover_keywords: { en: string[]; ar: string[] };
+  /** Phase 2 keys: read, never sent from this screen. */
+  ai_chat_modules?: unknown;
+  doctor_prompts?: unknown;
+}
+
+export interface HdAssistant {
+  care_specialty_id: number;
+  config: HdAssistantConfig;
+  defaults: HdAssistantConfig;
+  options_catalog: HdBilingual[];
+  medical_ai_modules: string[];
+}
+
+export const HD_POLICY_KEYS = [
+  'doctor_reminder_1', 'doctor_reminder_2', 'expected_available_min', 'expected_available_max',
+  'expected_busy', 'team_leader', 'coordinator'
+] as const;
+export type HdPolicyKey = typeof HD_POLICY_KEYS[number];
+export type HdPolicyValues = Record<HdPolicyKey, number>;
+
+export interface HdResponsePolicy {
+  care_specialty_id: number;
+  policy: HdPolicyValues;
+  defaults: HdPolicyValues;
+  customised: boolean;
+}
+
+// ------------------------------------------------ templates, rules, pathways
+
+export const HD_TEMPLATE_KINDS = ['reminder', 'scheduled', 'automated_response', 'follow_up'] as const;
+export const HD_SCHEDULE_KINDS = ['one_time', 'daily', 'weekly', 'monthly', 'appointment', 'plan_start', 'plan_end', 'event', 'survey', 'report'] as const;
+
+export interface HdTemplateSchedule {
+  kind?: string | null;
+  time_of_day?: string | null;
+  /** 1 = Monday … 7 = Sunday. */
+  weekdays?: number[] | null;
+  every_days?: number | null;
+}
+
+export interface HdTemplate {
+  id: number;
+  key: string;
+  kind: string;
+  care_specialty_id: number | null;
+  title_en: string | null;
+  title_ar: string | null;
+  body_en: string;
+  body_ar: string;
+  options: HdBilingual[];
+  schedule: HdTemplateSchedule | null;
+  is_active: boolean;
+  sort_order: number;
+  updated_at?: string | null;
+}
+export type HdTemplateBody = Partial<Omit<HdTemplate, 'id' | 'updated_at'>>;
+
+export const HD_RULE_ACTIONS = ['assistant_message', 'notify_doctor', 'doctor_task', 'escalate', 'stop_dependents', 'stop_scheduled'] as const;
+/** The events that fire today; the rest wait for plans, meal logs and appointments. */
+export const HD_LIVE_EVENTS = ['plan_modification_requested', 'lab_result_uploaded', 'sharing_revoked', 'doctor_no_reply'];
+export const HD_TASK_TYPES = ['plan_modification', 'review_attachment', 'data_answered', 'lab_result', 'safety_alert', 'transfer_refused', 'supervisor_review', 'automation', 'new_shared_data', 'meal_photo_review'] as const;
+export const HD_RULE_STATUSES = ['pending', 'accepted', 'plan_sent', 'active_follow_up'] as const;
+/** Button actions the patient app knows: an unknown key makes the tap fail. */
+export const HD_BUTTON_KEYS = ['difficulty_reason', 'complete_data', 'send_documents', 'talk_to_assistant', ...HD_ASSISTANT_OPTIONS];
+
+export interface HdRuleButton { key: string; label_en: string; label_ar: string; label?: string; data?: string[] | null; }
+
+export interface HdRule {
+  id: number;
+  key: string;
+  event: string;
+  event_label?: string | null;
+  action: string;
+  action_label?: string | null;
+  care_specialty_id: number | null;
+  delay_minutes: number;
+  conditions: { statuses?: string[] | null; days?: number | null } | null;
+  message_en: string | null;
+  message_ar: string | null;
+  options: { task_type?: string | null; buttons?: HdRuleButton[] | null } | null;
+  is_active: boolean;
+  sort_order: number;
+  runs_count?: number;
+  updated_at?: string | null;
+}
+export type HdRuleBody = Partial<Omit<HdRule, 'id' | 'event_label' | 'action_label' | 'runs_count' | 'updated_at'>>;
+
+export interface HdRuleCatalog { events: { key: string; label: string }[]; actions: { key: string; label: string }[]; }
+
+export interface HdRuleRun {
+  id: number;
+  care_request_id: number | null;
+  subject_type: string | null;
+  subject_id: number | null;
+  status: 'pending' | 'running' | 'done' | 'skipped' | 'failed' | string;
+  result: unknown;
+  due_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export type HdPathwayStatus = 'draft' | 'approved' | 'archived';
+
+export interface HdPathway {
+  id: number;
+  key: string;
+  care_specialty_id: number | null;
+  name_en: string;
+  name_ar: string;
+  triggers: { en: string[]; ar: string[] };
+  alert_en: string | null;
+  alert_ar: string | null;
+  severity: 'urgent' | 'emergency';
+  source: string;
+  source_ref: string | null;
+  approval_status: HdPathwayStatus;
+  approved_at: string | null;
+  approved_by?: { id: number; name: string } | string | null;
+  updated_at?: string | null;
+}
+export type HdPathwayBody = Partial<Omit<HdPathway, 'id' | 'approval_status' | 'approved_at' | 'approved_by' | 'updated_at'>>;
+
+// ------------------------------------------------------- customer service
+
+export interface HdSupportRow {
+  /** The conversation id. */
+  id: number;
+  patient_name: string | null;
+  specialty: { key: string; name_en: string; name_ar: string } | null;
+  care_request: { id: number; status: string; has_doctor: boolean } | null;
+  support_requested_at: string | null;
+  support_agent: { id: number; name: string } | null;
+  last_message_at: string | null;
+}
+
+/** The shared chat API's header. Only what this screen reads is typed. */
+export interface HdConversation {
+  id: number;
+  mode?: string | null;
+  title?: string | null;
+  me?: { role?: string | null; can_write?: boolean | null } | null;
+  [k: string]: unknown;
+}
+
+export interface HdChatAttachment {
+  id: number;
+  name?: string | null;
+  file_name?: string | null;
+  mime_type?: string | null;
+  size?: number | null;
+  url?: string | null;
+}
+
+export interface HdChatMessage {
+  id: number;
+  seq: number;
+  sender_role: 'patient' | 'doctor' | 'assistant' | 'support' | 'system' | string;
+  sender?: { id?: number; name?: string | null } | null;
+  type: string;
+  body: string | null;
+  payload?: unknown;
+  attachments?: HdChatAttachment[] | null;
+  client_message_id?: string | null;
+  /** ISO-8601 UTC: shown in the browser's time, unlike the admin endpoints. */
+  created_at: string;
+}
+
+// ------------------------------------------------------ coordination (1B)
+
+export interface HdEscalation {
+  id: number;
+  level: string;
+  care_request_id: number;
+  care_membership_id: number | null;
+  request_status: string | null;
+  /** The specialty key. */
+  specialty: string | null;
+  awaiting_reply_since: string | null;
+  fired_at: string | null;
+  resolved_at: string | null;
+}
+
+export interface HdSafetyEvent {
+  id: number;
+  care_request_id: number;
+  care_membership_id: number | null;
+  specialty: string | { key: string; name_en?: string; name_ar?: string } | null;
+  risk_level: 'emergency' | 'high' | 'urgent' | string;
+  source: 'red_flag' | 'pathway' | string;
+  status: 'open' | 'acknowledged' | 'resolved' | string;
+  team_alerted: boolean | number | null;
+  created_at: string | null;
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+}
+
 // ------------------------------------------------------------------ errors
 
 /** The `error_code` the server put on a refusal, if any. */
@@ -495,4 +722,103 @@ export class HayaiDoctorsService {
   rejectRequest(id: number, reason: string): Observable<HdCoordinationRequest> {
     return this.api.post<HdCoordinationRequest>(`${BASE}/coordination/requests/${id}/reject`, { reason });
   }
+
+  // ---- 1B: assistant and reply timeline (per specialty)
+  assistant(specialtyId: number): Observable<HdAssistant> {
+    return this.api.get<HdAssistant>(`${BASE}/specialties/${specialtyId}/assistant`);
+  }
+  updateAssistant(specialtyId: number, body: Partial<HdAssistantConfig>): Observable<HdAssistant> {
+    return this.api.patch<HdAssistant>(`${BASE}/specialties/${specialtyId}/assistant`, body);
+  }
+  responsePolicy(specialtyId: number): Observable<HdResponsePolicy> {
+    return this.api.get<HdResponsePolicy>(`${BASE}/specialties/${specialtyId}/response-policy`);
+  }
+  updateResponsePolicy(specialtyId: number, body: Partial<HdPolicyValues>): Observable<HdResponsePolicy> {
+    return this.api.patch<HdResponsePolicy>(`${BASE}/specialties/${specialtyId}/response-policy`, body);
+  }
+  resetResponsePolicy(specialtyId: number): Observable<HdResponsePolicy> {
+    return this.api.post<HdResponsePolicy>(`${BASE}/specialties/${specialtyId}/response-policy/reset`);
+  }
+
+  // ---- 1B: message templates
+  templates(query: Record<string, string | number | null | undefined>): Observable<PagedResult<HdTemplate>> {
+    return this.api.getPaged<HdTemplate>(`${BASE}/message-templates`, query);
+  }
+  createTemplate(body: HdTemplateBody): Observable<HdTemplate> { return this.api.post<HdTemplate>(`${BASE}/message-templates`, body); }
+  updateTemplate(id: number, body: HdTemplateBody): Observable<HdTemplate> { return this.api.patch<HdTemplate>(`${BASE}/message-templates/${id}`, body); }
+  deleteTemplate(id: number): Observable<unknown> { return this.api.delete(`${BASE}/message-templates/${id}`); }
+
+  // ---- 1B: follow-up rules
+  rules(query: Record<string, string | number | null | undefined>): Observable<PagedResult<HdRule>> {
+    return this.api.getPaged<HdRule>(`${BASE}/automation-rules`, query);
+  }
+  private catalog$: Observable<HdRuleCatalog> | null = null;
+  ruleCatalog(): Observable<HdRuleCatalog> {
+    if (!this.catalog$) this.catalog$ = this.api.get<HdRuleCatalog>(`${BASE}/automation-rules/catalog`).pipe(shareReplay(1));
+    return this.catalog$;
+  }
+  resetRuleCatalog(): void { this.catalog$ = null; }
+  createRule(body: HdRuleBody): Observable<HdRule> { return this.api.post<HdRule>(`${BASE}/automation-rules`, body); }
+  updateRule(id: number, body: HdRuleBody): Observable<HdRule> { return this.api.patch<HdRule>(`${BASE}/automation-rules/${id}`, body); }
+  deleteRule(id: number): Observable<unknown> { return this.api.delete(`${BASE}/automation-rules/${id}`); }
+  ruleRuns(id: number, query: { status?: string | null; page?: number; per_page?: number }): Observable<PagedResult<HdRuleRun>> {
+    return this.api.getPaged<HdRuleRun>(`${BASE}/automation-rules/${id}/runs`, query);
+  }
+
+  // ---- 1B: urgent-case pathways (area hayai_doctors_content)
+  pathways(query: Record<string, string | number | null | undefined>): Observable<PagedResult<HdPathway>> {
+    return this.api.getPaged<HdPathway>(`${BASE}/content/safety-pathways`, query);
+  }
+  createPathway(body: HdPathwayBody): Observable<HdPathway> { return this.api.post<HdPathway>(`${BASE}/content/safety-pathways`, body); }
+  updatePathway(id: number, body: HdPathwayBody): Observable<HdPathway> { return this.api.patch<HdPathway>(`${BASE}/content/safety-pathways/${id}`, body); }
+  approvePathway(id: number): Observable<HdPathway> { return this.api.post<HdPathway>(`${BASE}/content/safety-pathways/${id}/approve`); }
+  archivePathway(id: number): Observable<HdPathway> { return this.api.post<HdPathway>(`${BASE}/content/safety-pathways/${id}/archive`); }
+
+  // ---- 1B: customer service (area hayai_doctors_support)
+  supportInbox(query: { state: string; page?: number; per_page?: number }): Observable<PagedResult<HdSupportRow>> {
+    return this.api.getPaged<HdSupportRow>(`${BASE}/support/conversations`, query);
+  }
+  supportRow(id: number): Observable<HdSupportRow> { return this.api.get<HdSupportRow>(`${BASE}/support/conversations/${id}`); }
+  claimSupport(id: number): Observable<HdSupportRow> { return this.api.post<HdSupportRow>(`${BASE}/support/conversations/${id}/claim`); }
+  resolveSupport(id: number, note: string | null): Observable<{ id: number; mode: string }> {
+    return this.api.post<{ id: number; mode: string }>(`${BASE}/support/conversations/${id}/resolve`, note ? { note } : {});
+  }
+  /** The shared chat API, not `admin/…`: the agent sees messages from the hand-over only. */
+  conversation(id: number): Observable<HdConversation> { return this.api.get<HdConversation>(`/conversations/${id}`); }
+  messages(id: number, query: { after_seq?: number; before_seq?: number; limit?: number }): Observable<HdChatMessage[]> {
+    return this.api.get<unknown>(`/conversations/${id}/messages`, query).pipe(map(listOf<HdChatMessage>));
+  }
+  sendText(id: number, body: string, clientId: string): Observable<HdChatMessage> {
+    return this.api.post<HdChatMessage>(`/conversations/${id}/messages`, { client_message_id: clientId, type: 'text', body });
+  }
+  sendFiles(id: number, files: File[], type: string, body: string | null, clientId: string): Observable<HdChatMessage> {
+    const form = new FormData();
+    form.append('client_message_id', clientId);
+    form.append('type', type);
+    if (body) form.append('body', body);
+    for (const f of files) form.append('files[]', f);
+    return this.api.postMultipart<HdChatMessage>(`/conversations/${id}/messages`, form);
+  }
+  attachmentUrl(conversationId: number, attachmentId: number): string {
+    return `${this.api.baseUrl}/conversations/${conversationId}/attachments/${attachmentId}`;
+  }
+
+  // ---- 1B: coordination additions
+  escalations(query: Record<string, string | number | null | undefined>): Observable<PagedResult<HdEscalation>> {
+    return this.api.getPaged<HdEscalation>(`${BASE}/coordination/escalations`, query);
+  }
+  resolveEscalation(id: number): Observable<{ id: number; resolved_at: string }> {
+    return this.api.post<{ id: number; resolved_at: string }>(`${BASE}/coordination/escalations/${id}/resolve`);
+  }
+  safetyEvents(query: Record<string, string | number | null | undefined>): Observable<PagedResult<HdSafetyEvent>> {
+    return this.api.getPaged<HdSafetyEvent>(`${BASE}/coordination/safety-events`, query);
+  }
+}
+
+/** A list the contract leaves unshaped: a bare array, or under `messages` / `items` / `data`. */
+function listOf<T>(v: unknown): T[] {
+  if (Array.isArray(v)) return v as T[];
+  const o = v as Record<string, unknown> | null;
+  for (const k of ['messages', 'items', 'data']) if (o && Array.isArray(o[k])) return o[k] as T[];
+  return [];
 }

@@ -1,0 +1,177 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.pw.title' | t }}</h2>
+        <p class="sub">{{ 'hd.pw.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area filters">
+        @if (specs().length) {
+          <label class="field">
+            <span>{{ 'hd.sp.specialty' | t }}</span>
+            <select data-filter="specialty" (change)="setSpecialty($any($event.target).value)">
+              <option value="">{{ 'common.all' | t }}</option>
+              @for (s of specs(); track s.id) { <option [value]="s.id" [selected]="specialtyId() === '' + s.id">{{ pick(s) }}</option> }
+            </select>
+          </label>
+        }
+        @if (canManage()) { <button class="btn-primary" data-act="new-pathway" (click)="open('new')">{{ 'hd.pw.add' | t }}</button> }
+      </div>
+    </div>
+
+    <div class="tabs">
+      @for (t of tabs; track t) {
+        <button type="button" class="tab" [attr.data-tab]="t" [class.active]="tab() === t" (click)="setTab(t)">{{ 'hd.pw.tab.' + t | t }}</button>
+      }
+    </div>
+    <div class="notice info" style="margin:12px 20px 0">{{ 'hd.pw.how' | t }}</div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'hd.pw.pathway' | t }}</th>
+            <th>{{ 'hd.pw.severity' | t }}</th>
+            <th>{{ 'hd.pw.triggers' | t }}</th>
+            <th>{{ 'hd.sp.specialty' | t }}</th>
+            <th>{{ 'common.status' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="6" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="6" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else {
+            @for (p of items(); track p.id) {
+              <tr [attr.data-pathway]="p.key">
+                <td class="name-cell">{{ pick(p) }}<span class="sub mono-key" dir="ltr">{{ p.key }}</span></td>
+                <td><span class="pill" [ngClass]="'pill-' + p.severity">{{ 'hd.pw.sev.' + p.severity | t }}</span></td>
+                <td class="num">{{ (p.triggers.en.length || 0) + (p.triggers.ar.length || 0) }}<span class="sub">EN {{ p.triggers.en.length || 0 }} · AR {{ p.triggers.ar.length || 0 }}</span></td>
+                <td>{{ specName(p.care_specialty_id) }}</td>
+                <td>
+                  <span class="pill" [ngClass]="'pill-' + p.approval_status" data-status>{{ 'hd.pw.st.' + p.approval_status | t }}</span>
+                  @if (p.approval_status === 'draft') { <span class="sub" data-draft-note>{{ 'hd.pw.draft_unused' | t }}</span> }
+                  @if (p.approval_status === 'approved' && p.approved_at) {
+                    <span class="sub">{{ 'hd.pw.approved_by' | t : { who: approvedBy(p) || '—' } }} · <bdi dir="ltr">{{ when(p.approved_at) }}</bdi></span>
+                  }
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <button class="link-btn" data-act="edit" (click)="open(p)">{{ (canEdit(p) ? 'common.edit' : 'common.view') | t }}</button>
+                    @if (canManage() && p.approval_status === 'draft') { <button class="link-btn" data-act="approve" [disabled]="busyId() === p.id" (click)="approve(p)">{{ 'common.approve' | t }}</button> }
+                    @if (canManage() && p.approval_status !== 'archived') { <button class="link-btn danger" data-act="archive" [disabled]="busyId() === p.id" (click)="archive(p)">{{ 'hd.pw.archive' | t }}</button> }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="table-hint">{{ 'hd.pw.empty' | t }}</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+  </div>
+</div>
+
+@if (form(); as f) {
+  @let ed = canEdit(editing());
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal wide" style="max-width:860px" (click)="$event.stopPropagation()" data-modal="pathway">
+      <div class="modal-head">
+        <h3>{{ (editing() === 'new' ? 'hd.pw.add' : (ed ? 'hd.pw.edit' : 'hd.pw.pathway')) | t }}</h3>
+        <button class="modal-close" (click)="close()">×</button>
+      </div>
+      <div class="modal-body">
+        @if (editing() !== 'new' && $any(editing()).approval_status === 'approved' && ed) { <div class="notice warn" style="margin-bottom:12px">{{ 'hd.pw.edit_approved_note' | t }}</div> }
+        @if (editing() === 'new') { <div class="notice info" style="margin-bottom:12px">{{ 'hd.pw.new_note' | t }}</div> }
+        <fieldset [disabled]="!ed" style="border:0;padding:0;margin:0">
+          <div class="three-col">
+            <div class="form-group">
+              <label>{{ 'hd.key' | t }} <span class="req">*</span></label>
+              <input type="text" dir="ltr" class="mono-key" maxlength="64" data-f="key" [value]="f.key" (input)="set('key', $any($event.target).value)" />
+              @if (err('key'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.sp.specialty' | t }}</label>
+              @if (specs().length) {
+                <select data-f="care_specialty_id" (change)="set('care_specialty_id', $any($event.target).value)">
+                  <option value="">{{ 'hd.all_specialties' | t }}</option>
+                  @for (s of specs(); track s.id) { <option [value]="s.id" [selected]="f.care_specialty_id === '' + s.id">{{ pick(s) }}</option> }
+                </select>
+              } @else {
+                <input type="number" min="1" dir="ltr" data-f="care_specialty_id" [placeholder]="'hd.all_specialties' | t" [value]="f.care_specialty_id" (input)="set('care_specialty_id', $any($event.target).value)" />
+              }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pw.severity' | t }}</label>
+              <select data-f="severity" (change)="setSeverity($any($event.target).value)">
+                @for (s of ['emergency', 'urgent']; track s) { <option [value]="s" [selected]="f.severity === s">{{ 'hd.pw.sev.' + s | t }}</option> }
+              </select>
+              <span class="hint">{{ 'hd.pw.severity_hint' | t }}</span>
+            </div>
+          </div>
+          <div class="two-col">
+            <div class="form-group">
+              <label>{{ 'hd.sp.f.name_en' | t }} <span class="req">*</span></label>
+              <input type="text" dir="ltr" maxlength="150" data-f="name_en" [value]="f.name_en" (input)="set('name_en', $any($event.target).value)" />
+              @if (err('name_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.sp.f.name_ar' | t }} <span class="req">*</span></label>
+              <input type="text" dir="rtl" maxlength="150" data-f="name_ar" [value]="f.name_ar" (input)="set('name_ar', $any($event.target).value)" />
+              @if (err('name_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+
+          <h4 class="sub-h">{{ 'hd.pw.triggers' | t }}</h4>
+          <span class="hint block" style="margin-bottom:8px">{{ 'hd.pw.triggers_hint' | t }}</span>
+          <div class="two-col">
+            <div class="form-group">
+              <label>{{ 'hd.as.lang.en' | t }}</label>
+              <app-hd-tags name="tr_en" [values]="f.tr_en" [max]="50" [minLen]="3" [maxLen]="80" dir="ltr" [readonly]="!ed" (valuesChange)="setTriggers('en', $event)" />
+              @if (err('triggers.en'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.as.lang.ar' | t }}</label>
+              <app-hd-tags name="tr_ar" [values]="f.tr_ar" [max]="50" [minLen]="3" [maxLen]="80" dir="rtl" [readonly]="!ed" (valuesChange)="setTriggers('ar', $event)" />
+              @if (err('triggers.ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+          @if (errors()['triggers']; as e) { <span class="field-error">{{ e | t }}</span> }
+
+          <h4 class="sub-h">{{ 'hd.pw.alert' | t }}</h4>
+          <div class="two-col">
+            <div class="form-group">
+              <label>{{ 'hd.pw.alert_en' | t }}</label>
+              <textarea rows="3" dir="ltr" maxlength="1000" data-f="alert_en" [value]="f.alert_en" (input)="set('alert_en', $any($event.target).value)"></textarea>
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pw.alert_ar' | t }}</label>
+              <textarea rows="3" dir="rtl" maxlength="1000" data-f="alert_ar" [value]="f.alert_ar" (input)="set('alert_ar', $any($event.target).value)"></textarea>
+            </div>
+          </div>
+          <span class="hint block">{{ 'hd.pw.alert_hint' | t }}</span>
+
+          <div class="two-col" style="margin-top:12px">
+            <div class="form-group">
+              <label>{{ 'hd.pw.source' | t }} <span class="req">*</span></label>
+              <input type="text" maxlength="255" data-f="source" [value]="f.source" (input)="set('source', $any($event.target).value)" />
+              @if (err('source'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.pw.source_hint' | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pw.source_ref' | t }} <span class="optional">{{ 'common.optional' | t }}</span></label>
+              <input type="text" dir="ltr" maxlength="255" data-f="source_ref" [value]="f.source_ref" (input)="set('source_ref', $any($event.target).value)" />
+            </div>
+          </div>
+        </fieldset>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="close()">{{ (ed ? 'common.cancel' : 'common.close') | t }}</button>
+        @if (ed) { <button class="btn-primary" data-act="save-pathway" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'hd.pw.save_draft') | t }}</button> }
+      </div>
+    </div>
+  </div>
+}

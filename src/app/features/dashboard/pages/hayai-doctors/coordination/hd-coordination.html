@@ -28,6 +28,11 @@
     </div>
     @if (tab() === 'waiting') { <div class="notice info" style="margin:12px 20px 0">{{ 'hd.co.waiting_note' | t : { n: waitingPerPage } }}</div> }
 
+    @if (tab() === 'late') {
+      <app-hd-escalations [specialtyId]="specialtyId()" />
+    } @else if (tab() === 'urgent') {
+      <app-hd-safety-events [specialtyId]="specialtyId()" />
+    } @else {
     <div class="table-responsive">
       <table class="data-table">
         <thead>
@@ -73,6 +78,7 @@
 
     @if (tab() !== 'waiting') {
       <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+    }
     }
   </div>
 </div>
@@ -159,6 +165,7 @@
             <textarea rows="2" maxlength="1000" [value]="tReason()" (input)="tReason.set($any($event.target).value)"></textarea>
           </div>
           <div class="notice info">{{ 'hd.co.transfer_note' | t }}</div>
+          @if (selected()?.holder) { <div class="notice warn" data-note="refuse">{{ 'hd.co.transfer_refuse_note' | t }}</div> }
         </div>
         @if (tError()) { <div class="form-error">{{ tError()! | t }}</div> }
       </div>

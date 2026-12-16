@@ -7,6 +7,7 @@ import {
   HdLookup,
   HdLookupList,
   HdLookups,
+  HdSpecialty,
   hdErrorCode,
   hdMessage
 } from '../../../../core/services/hayai-doctors.service';
@@ -106,6 +107,67 @@ export abstract class HdPage {
   async fail(err: unknown, title = 'hd.err.title'): Promise<void> {
     await this.dialog.error(title, this.errorText(err));
   }
+
+  // ------------------------------------------------ specialties by id / key
+
+  /**
+   * For the "which specialty" selects and names on the 1B screens. The list
+   * is `hayai_doctors.view`; an admin with only the content, support or
+   * coordination area gets ids instead of names, and a number box.
+   */
+  readonly specs = signal<HdSpecialty[]>([]);
+  readonly specsFailed = signal(false);
+
+  loadSpecs(): void {
+    if (!this.access.can('hayai_doctors')) { this.specsFailed.set(true); return; }
+    this.svc.specialties().subscribe({
+      next: l => this.specs.set(l ?? []),
+      error: () => this.specsFailed.set(true)
+    });
+  }
+
+  /** null = every specialty. */
+  specName(id: number | null | undefined): string {
+    if (id === null || id === undefined) return this.i18n.translate('hd.all_specialties');
+    const s = this.specs().find(x => x.id === id);
+    return s ? this.pick(s) : '#' + id;
+  }
+
+  specNameByKey(v: string | { key: string; name_en?: string; name_ar?: string } | null | undefined): string {
+    if (!v) return '—';
+    if (typeof v !== 'string') return this.pick(v) || v.key;
+    const s = this.specs().find(x => x.key === v);
+    return s ? this.pick(s) : v;
+  }
+
+  /** 90 → "1h 30m" (Arabic: "1س 30د"). Minutes stay the unit the API uses. */
+  mins(n: number | null | undefined): string {
+    if (typeof n !== 'number' || !isFinite(n)) return '—';
+    const ar = this.i18n.lang() === 'ar';
+    const [d, h, m] = [Math.floor(n / 1440), Math.floor((n % 1440) / 60), n % 60];
+    const parts: string[] = [];
+    if (d) parts.push(d + (ar ? 'ي' : 'd'));
+    if (h) parts.push(h + (ar ? 'س' : 'h'));
+    if (m || !parts.length) parts.push(m + (ar ? 'د' : 'm'));
+    return '⁦' + parts.join(' ') + '⁩';
+  }
+}
+
+/** Template, rule and pathway keys: dots allowed (`nutrition.breakfast_plan`). */
+export const DOT_KEY = /^[a-z0-9_.]+$/;
+/** Option, question and button keys. */
+export const OPTION_KEY = /^[a-z0-9_]+$/;
+
+/** Deep equality for the plain JSON values a form diff compares. */
+export function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** A stable id for `client_message_id`: retries of the same send are stored once. */
+export function clientId(): string {
+  const c = (globalThis as { crypto?: Crypto }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return 'web-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 }
 
 /** Free text → the trimmed value, or null when empty. */

@@ -6,8 +6,11 @@ import { AdminArea } from '../../../../../core/services/admin-access.service';
 import { HdCoordinationRequest, HdLookup, HdMembership, HdSpecialty, hdErrorCode, hdFieldErrors } from '../../../../../core/services/hayai-doctors.service';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
 import { HdPage, textOrNull } from '../hd-shared';
+import { HdEscalationsPanel, HdSafetyEventsPanel } from './hd-escalations';
 
-type Tab = 'open' | 'unassigned' | 'waiting' | 'closed' | 'all';
+type Tab = 'open' | 'unassigned' | 'waiting' | 'closed' | 'all' | 'late' | 'urgent';
+/** Tabs that are their own lists (phase 1B), not filters of the request queue. */
+const PANEL_TABS: Tab[] = ['late', 'urgent'];
 
 /**
  * The request queue across teams. Rows are metadata only — who, which
@@ -17,7 +20,7 @@ type Tab = 'open' | 'unassigned' | 'waiting' | 'closed' | 'all';
 @Component({
   selector: 'app-hd-coordination',
   standalone: true,
-  imports: [CommonModule, TPipe, RouterLink, PaginationComponent],
+  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdEscalationsPanel, HdSafetyEventsPanel],
   templateUrl: './hd-coordination.html',
   styleUrls: ['../../website/shared/website.shared.css', '../hd.css']
 })
@@ -26,7 +29,8 @@ export class HdCoordinationPage extends HdPage {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
-  readonly tabs: Tab[] = ['open', 'unassigned', 'waiting', 'closed', 'all'];
+  readonly tabs: Tab[] = ['open', 'unassigned', 'waiting', 'closed', 'all', 'late', 'urgent'];
+  readonly isPanel = computed(() => PANEL_TABS.includes(this.tab()));
   /** "Waiting" has no server filter: a bigger page of open requests, narrowed here. */
   readonly perPage = 20;
   readonly waitingPerPage = 100;
@@ -62,7 +66,8 @@ export class HdCoordinationPage extends HdPage {
   constructor() {
     super();
     const qp = this.route.snapshot.queryParamMap;
-    this.tab.set((qp.get('tab') as Tab) || 'open');
+    const t = qp.get('tab') as Tab;
+    this.tab.set(this.tabs.includes(t) ? t : 'open');
     this.specialtyId.set(qp.get('care_specialty_id') || '');
     this.membershipId.set(qp.get('care_membership_id') || '');
     this.page.set(Number(qp.get('page')) || 1);
@@ -83,6 +88,7 @@ export class HdCoordinationPage extends HdPage {
   }
 
   load(): void {
+    if (this.isPanel()) return;
     this.loading.set(true);
     this.failed.set(false);
     this.svc.requests(this.query()).subscribe({

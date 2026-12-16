@@ -1,0 +1,279 @@
+@if (loading()) {
+  <div class="section table-hint">{{ 'common.loading' | t }}</div>
+} @else if (failed() || !form()) {
+  <div class="section table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></div>
+} @else {
+  @let f = form()!;
+  @let d = data()!;
+  <div class="as-grid" data-panel="assistant">
+    <div class="as-main">
+      @if (!capabilityOn()) { <div class="section"><div class="notice warn">{{ 'hd.as.capability_off' | t }}</div></div> }
+
+      <!-- status -->
+      <div class="section">
+        <div class="section-head">
+          <h3>{{ 'hd.as.status' | t }}</h3>
+          @if (canManage() && isCustom('enabled')) { <button class="link-btn" (click)="reset('enabled')">{{ 'common.reset' | t }}</button> }
+        </div>
+        <label class="switch" [class.readonly]="!canManage()">
+          <input type="checkbox" data-f="as_enabled" [disabled]="!canManage()" [checked]="f.enabled" (change)="setFlag('enabled', $any($event.target).checked)" />
+          {{ 'hd.as.enabled' | t }}
+        </label>
+        <span class="hint block">{{ 'hd.as.enabled_hint' | t }}</span>
+      </div>
+
+      <!-- welcome -->
+      <div class="section">
+        <div class="section-head">
+          <h3>{{ 'hd.as.welcome' | t }}</h3>
+          @if (canManage() && isCustom('welcome')) { <button class="link-btn" data-reset="welcome" (click)="reset('welcome')">{{ 'common.reset' | t }}</button> }
+        </div>
+        <div class="two-col">
+          <div class="form-group">
+            <label>{{ 'hd.as.welcome_en' | t }}</label>
+            <textarea rows="4" dir="ltr" maxlength="1000" data-f="welcome_en" [readonly]="!canManage()" [value]="f.welcome_en" (input)="setText('welcome_en', $any($event.target).value)"></textarea>
+            @if (err('welcome_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+          <div class="form-group">
+            <label>{{ 'hd.as.welcome_ar' | t }}</label>
+            <textarea rows="4" dir="rtl" maxlength="1000" data-f="welcome_ar" [readonly]="!canManage()" [value]="f.welcome_ar" (input)="setText('welcome_ar', $any($event.target).value)"></textarea>
+            @if (err('welcome_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+        </div>
+        <span class="hint block">{{ 'hd.as.welcome_hint' | t }}</span>
+      </div>
+
+      <!-- options -->
+      <div class="section">
+        <div class="section-head">
+          <div>
+            <h3>{{ 'hd.as.options' | t }}</h3>
+            <span class="hint">{{ 'hd.as.options_hint' | t }}</span>
+          </div>
+          @if (canManage() && isCustom('options')) { <button class="link-btn" data-reset="options" (click)="reset('options')">{{ 'common.reset' | t }}</button> }
+        </div>
+        <ul class="opt-list">
+          @for (k of f.order; track k; let i = $index; let first = $first; let last = $last) {
+            <li [attr.data-opt]="k" [class.off]="!isOn(k)">
+              <div class="opt-line">
+                <label class="switch" [class.readonly]="!canManage()">
+                  <input type="checkbox" [disabled]="!canManage()" [checked]="isOn(k)" (change)="toggleOption(k, $any($event.target).checked)" />
+                  <span>{{ chipText(k, i18n.lang() === 'ar' ? 'ar' : 'en') }}</span>
+                </label>
+                @if (optLabel(k, 'en') || optLabel(k, 'ar')) { <span class="pill pill-planned">{{ 'hd.as.renamed' | t }}</span> }
+                <span class="mono-key" dir="ltr">{{ k }}</span>
+                <span class="spacer"></span>
+                @if (canManage()) {
+                  <button type="button" class="icon-btn" data-act="rename" (click)="renaming.set(renaming() === k ? null : k)" [attr.aria-label]="'hd.as.rename' | t">✎</button>
+                  <button type="button" class="icon-btn" data-act="up" [disabled]="first" (click)="move(i, -1)" aria-label="up">↑</button>
+                  <button type="button" class="icon-btn" data-act="down" [disabled]="last" (click)="move(i, 1)" aria-label="down">↓</button>
+                }
+              </div>
+              @if (renaming() === k) {
+                <div class="two-col opt-rename">
+                  <input type="text" dir="ltr" maxlength="60" data-f="rename_en" [placeholder]="catalogName(k)" [value]="optLabel(k, 'en')" (input)="setLabel(k, 'en', $any($event.target).value)" />
+                  <input type="text" dir="rtl" maxlength="60" data-f="rename_ar" [placeholder]="chipText(k, 'ar')" [value]="optLabel(k, 'ar')" (input)="setLabel(k, 'ar', $any($event.target).value)" />
+                </div>
+              }
+            </li>
+          }
+        </ul>
+        @if (err('options'); as e) { <span class="field-error">{{ e | t }}</span> }
+        @if (err('option_labels'); as e) { <span class="field-error">{{ e | t }}</span> }
+      </div>
+
+      <!-- intake -->
+      <div class="section">
+        <div class="section-head">
+          <div>
+            <h3>{{ 'hd.as.intake' | t }}</h3>
+            <span class="hint">{{ 'hd.as.intake_hint' | t }}</span>
+          </div>
+          <div class="action-bar">
+            @if (canManage() && isCustom('intake')) { <button class="link-btn" (click)="reset('intake')">{{ 'common.reset' | t }}</button> }
+            @if (canManage() && f.intake.length < 15) { <button class="btn-secondary btn-sm" data-act="add-question" (click)="addQuestion()">{{ 'hd.as.add_question' | t }}</button> }
+          </div>
+        </div>
+        @for (q of f.intake; track $index; let i = $index; let first = $first; let last = $last) {
+          <div class="q-card" [attr.data-q]="i">
+            <div class="q-head">
+              <strong>{{ i + 1 }}.</strong>
+              <select [disabled]="!canManage()" data-f="q_type" (change)="setQuestion(i, 'type', $any($event.target).value)">
+                @for (ty of ['text', 'number', 'choice']; track ty) { <option [value]="ty" [selected]="q.type === ty">{{ 'hd.as.qtype.' + ty | t }}</option> }
+              </select>
+              <span class="spacer"></span>
+              @if (canManage()) {
+                <button type="button" class="icon-btn" [disabled]="first" (click)="moveQuestion(i, -1)" aria-label="up">↑</button>
+                <button type="button" class="icon-btn" [disabled]="last" (click)="moveQuestion(i, 1)" aria-label="down">↓</button>
+                <button type="button" class="link-btn danger" (click)="removeQuestion(i)">{{ 'common.remove' | t }}</button>
+              }
+            </div>
+            <div class="three-col">
+              <div class="form-group">
+                <label>{{ 'hd.as.q_key' | t }}</label>
+                <input type="text" dir="ltr" class="mono-key" maxlength="40" data-f="q_key" [readonly]="!canManage()" [value]="q.key" (input)="setQuestion(i, 'key', $any($event.target).value)" />
+                @if (err('intake_questions.' + i + '.key'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.as.q_label_en' | t }}</label>
+                <input type="text" dir="ltr" maxlength="200" data-f="q_label_en" [readonly]="!canManage()" [value]="q.label_en" (input)="setQuestion(i, 'label_en', $any($event.target).value)" />
+                @if (err('intake_questions.' + i + '.label_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.as.q_label_ar' | t }}</label>
+                <input type="text" dir="rtl" maxlength="200" data-f="q_label_ar" [readonly]="!canManage()" [value]="q.label_ar" (input)="setQuestion(i, 'label_ar', $any($event.target).value)" />
+                @if (err('intake_questions.' + i + '.label_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            </div>
+            @if (q.type === 'choice') {
+              <div class="choices">
+                <span class="hint">{{ 'hd.as.choices' | t }}</span>
+                @for (o of q.options ?? []; track $index; let j = $index) {
+                  <div class="row-edit choice-row" [attr.data-choice]="j">
+                    <input type="text" dir="ltr" class="mono-key" maxlength="40" [placeholder]="'hd.as.q_key' | t" [readonly]="!canManage()" [value]="o.key" (input)="setChoice(i, j, 'key', $any($event.target).value)" />
+                    <input type="text" dir="ltr" maxlength="80" [placeholder]="'hd.as.label_en' | t" [readonly]="!canManage()" [value]="o.label_en" (input)="setChoice(i, j, 'label_en', $any($event.target).value)" />
+                    <input type="text" dir="rtl" maxlength="80" [placeholder]="'hd.as.label_ar' | t" [readonly]="!canManage()" [value]="o.label_ar" (input)="setChoice(i, j, 'label_ar', $any($event.target).value)" />
+                    @if (canManage()) { <button type="button" class="link-btn danger" (click)="removeChoice(i, j)">×</button> }
+                  </div>
+                  @if (err('intake_questions.' + i + '.options.' + j + '.key'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  @if (err('intake_questions.' + i + '.options.' + j + '.label'); as e) { <span class="field-error">{{ e | t }}</span> }
+                }
+                @if (canManage() && (q.options ?? []).length < 12) { <button type="button" class="link-btn" data-act="add-choice" (click)="addChoice(i)">+ {{ 'hd.as.add_choice' | t }}</button> }
+                @if (errors()['intake_questions.' + i + '.options']; as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            }
+          </div>
+        } @empty { <p class="hint">{{ 'hd.as.no_questions' | t }}</p> }
+        @if (errors()['intake_questions']; as e) { <span class="field-error">{{ e | t }}</span> }
+      </div>
+
+      <!-- languages and hours -->
+      <div class="section">
+        <div class="section-head">
+          <h3>{{ 'hd.as.languages' | t }}</h3>
+          @if (canManage() && isCustom('languages')) { <button class="link-btn" (click)="reset('languages')">{{ 'common.reset' | t }}</button> }
+        </div>
+        <div class="chips">
+          @for (l of ['ar', 'en']; track l) {
+            <label class="checkbox" style="margin:0 14px 0 0">
+              <input type="checkbox" [attr.data-lang]="l" [disabled]="!canManage()" [checked]="f.languages.includes(l)" (change)="toggleLanguage($any(l), $any($event.target).checked)" />
+              {{ 'hd.as.lang.' + l | t }}
+            </label>
+          }
+        </div>
+        <span class="hint block">{{ 'hd.as.languages_hint' | t }}</span>
+        @if (err('languages'); as e) { <span class="field-error">{{ e | t }}</span> }
+
+        <div class="section-head" style="margin-top:16px">
+          <h3>{{ 'hd.as.working_hours' | t }}</h3>
+          @if (canManage() && isCustom('working_hours')) { <button class="link-btn" (click)="reset('working_hours')">{{ 'common.reset' | t }}</button> }
+        </div>
+        <div class="two-col">
+          <div class="form-group">
+            <label>{{ 'hd.as.working_hours_en' | t }}</label>
+            <textarea rows="2" dir="ltr" maxlength="500" data-f="working_hours_en" [readonly]="!canManage()" [value]="f.working_hours_en" (input)="setText('working_hours_en', $any($event.target).value)"></textarea>
+          </div>
+          <div class="form-group">
+            <label>{{ 'hd.as.working_hours_ar' | t }}</label>
+            <textarea rows="2" dir="rtl" maxlength="500" data-f="working_hours_ar" [readonly]="!canManage()" [value]="f.working_hours_ar" (input)="setText('working_hours_ar', $any($event.target).value)"></textarea>
+          </div>
+        </div>
+        <span class="hint block">{{ 'hd.as.working_hours_hint' | t }}</span>
+      </div>
+
+      <!-- AI -->
+      <div class="section">
+        <h3>{{ 'hd.as.ai' | t }}</h3>
+        <div class="stack">
+          <div>
+            <label class="switch" [class.readonly]="!canManage()">
+              <input type="checkbox" data-f="intent_ai" [disabled]="!canManage()" [checked]="f.intent_ai" (change)="setFlag('intent_ai', $any($event.target).checked)" />
+              {{ 'hd.as.intent_ai' | t }}
+            </label>
+            @if (canManage() && isCustom('intent_ai')) { <button class="link-btn" style="margin-inline-start:10px" (click)="reset('intent_ai')">{{ 'common.reset' | t }}</button> }
+            <span class="hint block">{{ 'hd.as.intent_ai_hint' | t }}</span>
+          </div>
+          <div>
+            <label class="switch" [class.readonly]="!canManage()">
+              <input type="checkbox" data-f="medical_ai" [disabled]="!canManage()" [checked]="f.medical_enabled" (change)="setFlag('medical_enabled', $any($event.target).checked)" />
+              {{ 'hd.as.medical_ai' | t }}
+            </label>
+            @if (canManage() && isCustom('medical_ai')) { <button class="link-btn" style="margin-inline-start:10px" (click)="reset('medical_ai')">{{ 'common.reset' | t }}</button> }
+            <span class="hint block">{{ 'hd.as.medical_ai_hint' | t }}</span>
+            @if (f.medical_enabled) {
+              <div class="form-group" style="max-width:320px;margin-top:8px">
+                <label>{{ 'hd.as.module' | t }} <span class="req">*</span></label>
+                <select data-f="medical_module" [disabled]="!canManage()" (change)="setModule($any($event.target).value)">
+                  <option value="">—</option>
+                  @for (m of d.medical_ai_modules; track m) { <option [value]="m" [selected]="f.medical_module === m">{{ moduleName(m) }}</option> }
+                </select>
+                @if (err('medical_ai'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- handover keywords -->
+      <div class="section">
+        <div class="section-head">
+          <div>
+            <h3>{{ 'hd.as.handover' | t }}</h3>
+            <span class="hint">{{ 'hd.as.handover_hint' | t }}</span>
+          </div>
+          @if (canManage() && isCustom('handover_keywords')) { <button class="link-btn" (click)="reset('handover_keywords')">{{ 'common.reset' | t }}</button> }
+        </div>
+        <div class="two-col">
+          <div class="form-group">
+            <label>{{ 'hd.as.lang.en' | t }}</label>
+            <app-hd-tags name="kw_en" [values]="f.kw_en" [max]="30" [maxLen]="60" dir="ltr" [readonly]="!canManage()" (valuesChange)="setKeywords('en', $event)" />
+          </div>
+          <div class="form-group">
+            <label>{{ 'hd.as.lang.ar' | t }}</label>
+            <app-hd-tags name="kw_ar" [values]="f.kw_ar" [max]="30" [maxLen]="60" dir="rtl" [readonly]="!canManage()" (valuesChange)="setKeywords('ar', $event)" />
+          </div>
+        </div>
+        @if (err('handover_keywords'); as e) { <span class="field-error">{{ e | t }}</span> }
+      </div>
+    </div>
+
+    <!-- preview -->
+    <aside class="as-preview">
+      <div class="preview-head">
+        <strong>{{ 'hd.as.preview' | t }}</strong>
+        @if (f.languages.length > 1) {
+          <div class="seg">
+            @for (l of ['ar', 'en']; track l) { <button type="button" [class.on]="shownLang() === l" (click)="previewLang.set($any(l))">{{ l.toUpperCase() }}</button> }
+          </div>
+        }
+      </div>
+      <div class="phone" [attr.dir]="shownLang() === 'ar' ? 'rtl' : 'ltr'" data-preview>
+        <div class="phone-bar">{{ shownLang() === 'ar' ? 'مساعد حياي الذكي' : 'HAYAI Smart Assistant' }}</div>
+        <div class="phone-body">
+          @if (!f.enabled || !capabilityOn()) {
+            <div class="bubble card-like">{{ (shownLang() === 'ar' ? 'hd.as.pv_start_ar' : 'hd.as.pv_start_en') | t }}</div>
+          } @else {
+            @if (previewWelcome(); as w) { <div class="bubble" data-pv="welcome">{{ w }}</div> }
+            @else { <div class="bubble muted">{{ (shownLang() === 'ar' ? 'hd.as.pv_builtin_ar' : 'hd.as.pv_builtin_en') | t }}</div> }
+            <div class="pv-chips">
+              @for (c of previewChips(); track $index) { <span class="pv-chip">{{ c }}</span> }
+            </div>
+            @if ((shownLang() === 'ar' ? f.working_hours_ar : f.working_hours_en).trim(); as wh) {
+              <div class="bubble muted small">{{ shownLang() === 'ar' ? 'مواعيد العمل: ' : 'Working hours: ' }}{{ wh }}</div>
+            }
+          }
+        </div>
+      </div>
+      <span class="hint block">{{ 'hd.as.preview_hint' | t }}</span>
+    </aside>
+  </div>
+
+  @if (canManage() && dirty()) {
+    <div class="save-bar" style="position:sticky;bottom:0;display:flex;gap:10px;align-items:center;padding:12px 20px;background:#EFF6FF;border-top:1px solid #DBEAFE;z-index:5">
+      <span>{{ 'hd.unsaved' | t }}</span>
+      <span style="flex:1"></span>
+      <button class="btn-secondary" (click)="discard()">{{ 'hd.discard' | t }}</button>
+      <button class="btn-primary" data-act="save-assistant" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button>
+    </div>
+  }
+}

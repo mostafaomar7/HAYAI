@@ -137,8 +137,11 @@ const PATH_AREAS: [RegExp, AdminArea | typeof SUPER_ADMIN_ONLY][] = [
   // write buttons and all. The first AI screen is what made that reachable.
   [/^ai(\/|$)/, 'ai'],
   [/^loyalty(\/|$)/, 'loyalty'],
-  // The queue has its own area; the rest of HAYAI Doctors is `hayai_doctors`.
+  // The queue, the urgent pathways and customer service have their own areas;
+  // the rest of HAYAI Doctors is `hayai_doctors`.
   [/^hayai-doctors\/coordination(\/|$)/, 'hayai_doctors_coordination'],
+  [/^hayai-doctors\/pathways(\/|$)/, 'hayai_doctors_content'],
+  [/^hayai-doctors\/support(\/|$)/, 'hayai_doctors_support'],
   [/^hayai-doctors(\/|$)/, 'hayai_doctors'],
   // `/admin/analytics/*` reads need `statistics.view`.
   [/^analytics(\/|$)/, 'statistics'],
