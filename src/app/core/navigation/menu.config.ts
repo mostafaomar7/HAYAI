@@ -81,6 +81,7 @@ export const MENU_ITEMS: MenuItem[] = [
     children: [
       { id: 'DoctorSpecialties', label: 'lists.doctor_specialties', route: '/dashboard/lists/doctor-specialties', area: 'doctors' },
       { id: 'DoctorSubspecialties', label: 'lists.doctor_subspecialties', route: '/dashboard/lists/doctor-subspecialties', area: 'doctors' },
+      { id: 'DoctorRequestTypes', label: 'lists.doctor_request_types', route: '/dashboard/lists/doctor-request-types', area: 'doctors' },
       { id: 'ClinicalGuidelines', label: 'guidelines.title', route: '/dashboard/lists/clinical-guidelines', area: 'clinical_guidelines' },
       { id: 'IcuGroups', label: 'lists.icu_groups', route: '/dashboard/lists/icu-specialty-groups', area: 'icu' },
       { id: 'IcuCategories', label: 'lists.icu_categories', route: '/dashboard/lists/icu-specialty-categories', area: 'icu' },

@@ -4680,5 +4680,11 @@
   "doctor_page.papers.save_failed": "لم يتم حفظ الورقة.",
   "doctor_page.papers.review_failed": "لم يتم تحديث الورقة.",
   "doctor_page.papers.delete_failed": "لم يتم حذف الورقة.",
-  "doctor_page.papers.open_failed": "تعذّر فتح الملف."
+  "doctor_page.papers.open_failed": "تعذّر فتح الملف.",
+  "lists.doctor_request_types": "أنواع طلبات الأطباء",
+  "lists.built_in": "أساسي",
+  "lists.built_in_hint": "نوع أساسي في التطبيقات. تقدر تغيّر اسمه أو توقفه، لكن مينفعش يتحذف، والـ key بتاعه مبيتغيرش.",
+  "lists.request_type_name_hint": "اسم قصير من غير كلمة «طلب» (مثلًا «رأي طبي تاني»). التطبيقات بتضيف «طلب» لوحدها. النوع الجديد بيشتغل زي طلب الموعد.",
+  "lists.request_type_active_hint": "لو اتوقف، بيختفي من Partner وتطبيق المريض والطلبات الجديدة. الأطباء اللي كانوا مختارينه بيفضل محفوظ عندهم، ويرجع لهم لما يتفعّل تاني.",
+  "lists.request_type_delete_text": "«{name}» هيختفي من Partner وتطبيق المريض. النوع اللي مريض استخدمه قبل كده مينفعش يتحذف، أوقفه بدل كده."
 }

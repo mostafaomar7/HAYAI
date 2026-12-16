@@ -30,6 +30,8 @@ interface Draft {
   has_subspecialties: boolean;
   marketplace_provider_id: string;
   code: string;
+  /** Built into the apps: renamed and switched off, never deleted. */
+  is_system: boolean;
   parents: Record<string, string>;
   logo: File | null;
   logoUrl: string | null;
@@ -113,7 +115,7 @@ export class OptionLists {
     // returns the list unchanged — so narrowing by it means pulling the whole
     // list and paging it here. It is a hundred-odd rows and only ever asked for
     // deliberately, so that is cheaper than waiting for the query parameter.
-    const localFilter = config.hasVisibilityFlag && this.visibilityFilter() !== '';
+    const localFilter = config.fetchAll || (config.hasVisibilityFlag && this.visibilityFilter() !== '');
 
     this.loading.set(true);
     this.svc.list(config, {
@@ -128,8 +130,10 @@ export class OptionLists {
         let items = r.items;
         let total = r.pagination.total;
         if (localFilter) {
-          const wantVisible = this.visibilityFilter() === '1';
-          items = items.filter(row => (row.visible_to_apps !== false) === wantVisible);
+          if (config.hasVisibilityFlag && this.visibilityFilter() !== '') {
+            const wantVisible = this.visibilityFilter() === '1';
+            items = items.filter(row => (row.visible_to_apps !== false) === wantVisible);
+          }
           total = items.length;
           items = items.slice((this.page() - 1) * this.perPage, this.page() * this.perPage);
         }
@@ -240,6 +244,7 @@ export class OptionLists {
       has_subspecialties: false,
       marketplace_provider_id: '',
       code: '',
+      is_system: false,
       // Seed from whatever the table is filtered by — that is almost always
       // the parent the admin is adding under.
       parents: config.parents.reduce<Record<string, string>>((acc, p) => {
@@ -270,7 +275,8 @@ export class OptionLists {
         row.marketplace_provider_id === null || row.marketplace_provider_id === undefined
           ? ''
           : String(row.marketplace_provider_id),
-      code: row.code ?? '',
+      code: this.codeOf(row),
+      is_system: row.is_system === true,
       parents: config.parents.reduce<Record<string, string>>((acc, p) => {
         const value = row[p.field];
         acc[p.field] = value === null || value === undefined ? '' : String(value);
@@ -494,16 +500,17 @@ export class OptionLists {
 
   /** The `other` team role is the forms' fallback — the backend refuses it too. */
   canDelete(row: OptionRow): boolean {
-    const protectedCode = this.config().protectedCode;
-    return !protectedCode || row.code !== protectedCode;
+    const config = this.config();
+    if (config.hasSystemFlag && row.is_system) return false;
+    return !config.protectedCode || row.code !== config.protectedCode;
   }
 
   async remove(row: OptionRow) {
     const config = this.config();
     const ok = await this.dialog.confirm({
       title: 'lists.delete_title',
-      text: 'lists.delete_text',
-      params: { name: row.name },
+      text: config.deleteTextKey ?? 'lists.delete_text',
+      params: { name: this.displayName(row) },
       icon: 'warning',
       confirmText: 'common.delete',
       danger: true
@@ -529,6 +536,18 @@ export class OptionLists {
   private async handleDeleteRefusal(config: OptionListConfig, row: OptionRow, err: HttpErrorResponse) {
     const inUse = err.status === 422 ? (err.error?.errors?.in_use as Record<string, number> | undefined) : undefined;
     if (!inUse) {
+      // Refused with a plain message (a request type a patient already used).
+      // Where the row can be switched off instead, that is the way out.
+      if (err.status === 422 && config.offerDeactivate && row.is_active !== false && err.error?.message) {
+        const ok = await this.dialog.confirm({
+          title: 'lists.delete_failed',
+          text: err.error.message,
+          icon: 'warning',
+          confirmText: 'lists.deactivate_instead'
+        });
+        if (ok) this.setActive(row, false);
+        return;
+      }
       this.dialog.error('lists.delete_failed', err.error?.message ?? 'dialog.try_again');
       return;
     }
@@ -560,6 +579,22 @@ export class OptionLists {
   }
 
   // ================= table helpers =================
+
+  /** The row's generated code, from whichever field this list keeps it in. */
+  codeOf(row: OptionRow): string {
+    const value = row[this.config().codeField ?? 'code'];
+    return typeof value === 'string' ? value : '';
+  }
+
+  /**
+   * The localized name. Most lists send it as `name`; doctor request types
+   * send only the stored pair, so it is picked by the dashboard's language.
+   */
+  displayName(row: OptionRow): string {
+    if (row.name) return row.name;
+    const ar = this.i18n.lang() === 'ar';
+    return (ar ? row.name_ar : row.name_en) || row.name_en || row.name_ar || '';
+  }
 
   /** The first roll-up the row actually carries, e.g. "12 categories". */
   countFor(row: OptionRow): number | null {

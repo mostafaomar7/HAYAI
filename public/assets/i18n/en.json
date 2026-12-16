@@ -4619,5 +4619,11 @@
   "doctor_page.papers.save_failed": "The paper was not saved.",
   "doctor_page.papers.review_failed": "The paper was not updated.",
   "doctor_page.papers.delete_failed": "The paper was not deleted.",
-  "doctor_page.papers.open_failed": "The file could not be opened."
+  "doctor_page.papers.open_failed": "The file could not be opened.",
+  "lists.doctor_request_types": "Doctor request types",
+  "lists.built_in": "Built-in",
+  "lists.built_in_hint": "Built into the apps. You can rename it or switch it off, but not delete it. Its key never changes.",
+  "lists.request_type_name_hint": "Short, without the word “Request” (e.g. “Second Opinion”). The apps add “Request” where needed. A new type works like an Appointment request.",
+  "lists.request_type_active_hint": "Switched off, it disappears from Partner, the patient app and new requests. Doctors who had ticked it keep it, so it comes back for them when it is switched on again.",
+  "lists.request_type_delete_text": "“{name}” disappears from Partner and the patient app. A type a patient has already used cannot be deleted; switch it off instead."
 }

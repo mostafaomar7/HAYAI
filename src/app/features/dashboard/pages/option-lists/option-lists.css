@@ -81,3 +81,6 @@
   .search-box, .filter-select select { width: 100%; }
   .actions-area { width: 100%; }
 }
+
+/* "Built-in" beside a request type that ships with the apps. */
+.name-cell .pill { margin-inline-start: 8px; vertical-align: middle; }

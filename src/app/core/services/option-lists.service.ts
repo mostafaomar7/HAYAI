@@ -11,6 +11,7 @@ import { ApiService, PagedResult } from './api.service';
 export type OptionListKey =
   | 'doctor-specialties'
   | 'doctor-subspecialties'
+  | 'doctor-request-types'
   | 'icu-specialty-groups'
   | 'icu-specialty-categories'
   | 'icu-specialties'
@@ -37,6 +38,10 @@ export interface OptionRow {
   is_active?: boolean;
   /** ICU team roles: derived once from `name_en` and immutable afterwards. */
   code?: string;
+  /** Doctor request types: the same idea as `code`, under another name. */
+  key?: string;
+  /** Doctor request types: one of the six the apps were built with. */
+  is_system?: boolean;
   /** MT subspecialties: marks the free-text "Other" row. One per specialty. */
   is_other_option?: boolean;
   /**
@@ -102,6 +107,8 @@ export interface OptionListConfig {
   hasLogo: boolean;
   /** Generated server-side from `name_en`; sending it back is a 422. */
   hasReadonlyCode: boolean;
+  /** The row field holding that code. Default `code`. */
+  codeField?: 'code' | 'key';
   hasIsOtherOption: boolean;
   /**
    * `is_other_option` is one-per-parent on the subspecialty lists and
@@ -115,6 +122,22 @@ export interface OptionListConfig {
   hasVisibilityFlag: boolean;
   /** A row with this `code` is a fallback the forms depend on — no delete. */
   protectedCode?: string;
+  /**
+   * Rows with `is_system: true` are built into the apps: they can be renamed
+   * and switched off, never deleted. Marked in the table, no delete action.
+   */
+  hasSystemFlag?: boolean;
+  /**
+   * The endpoint returns the whole list (`per_page=all`, `meta.count`), not
+   * pages. Fetched once and paged here.
+   */
+  fetchAll?: boolean;
+  /** Extra hint under the two name fields. */
+  nameHintKey?: string;
+  /** Extra hint under the "active" checkbox: what switching off does. */
+  activeHintKey?: string;
+  /** Overrides the delete confirmation text. */
+  deleteTextKey?: string;
   /**
    * Offer "deactivate instead" when a delete is refused for being in use. Only
    * meaningful where the row carries `is_active`, which providers that already
@@ -159,6 +182,31 @@ export const OPTION_LISTS: Record<OptionListKey, OptionListConfig> = {
     hasSubspecialtiesFlag: false,
     hasVisibilityFlag: false,
     offerDeactivate: false
+  },
+  // What a patient can ask a doctor for (Home Visit, Appointment…). Fixed in
+  // code until 2026-12-16; the six built-in ones keep their key forever. An
+  // added type behaves like an Appointment request in every app.
+  'doctor-request-types': {
+    key: 'doctor-request-types',
+    base: '/admin/doctor-request-types',
+    titleKey: 'lists.doctor_request_types',
+    bilingual: true,
+    parents: [],
+    hasSortOrder: true,
+    hasIsActive: true,
+    hasLogo: false,
+    hasReadonlyCode: true,
+    codeField: 'key',
+    hasIsOtherOption: false,
+    hasSubspecialtiesFlag: false,
+    hasVisibilityFlag: false,
+    hasSystemFlag: true,
+    fetchAll: true,
+    nameHintKey: 'lists.request_type_name_hint',
+    activeHintKey: 'lists.request_type_active_hint',
+    deleteTextKey: 'lists.request_type_delete_text',
+    // A used type is refused with a plain `message`, no `in_use` map.
+    offerDeactivate: true
   },
   'icu-specialty-groups': {
     key: 'icu-specialty-groups',

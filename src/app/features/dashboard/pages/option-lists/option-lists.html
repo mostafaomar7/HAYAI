@@ -85,7 +85,12 @@
           } @else {
             @for (row of rows(); track row.id) {
               <tr>
-                <td class="name-cell">{{ row.name }}</td>
+                <td class="name-cell">
+                  {{ displayName(row) }}
+                  @if (config().hasSystemFlag && row.is_system) {
+                    <span class="pill pill-gray" [title]="'lists.built_in_hint' | t">{{ 'lists.built_in' | t }}</span>
+                  }
+                </td>
                 @if (config().bilingual) {
                   <td class="text-gray">{{ row.name_en }}</td>
                   <td class="text-gray">{{ row.name_ar }}</td>
@@ -102,7 +107,7 @@
                     }
                   </td>
                 }
-                @if (config().hasReadonlyCode) { <td><code class="code-chip">{{ row.code }}</code></td> }
+                @if (config().hasReadonlyCode) { <td><code class="code-chip">{{ codeOf(row) }}</code></td> }
                 @if (config().countFields?.length) {
                   <td class="text-gray">{{ countFor(row) ?? '—' }}</td>
                 }
@@ -184,16 +189,22 @@
         <p class="form-error">{{ formError() | t }}</p>
       }
 
+      @if (config().hasSystemFlag && d.is_system) {
+        <p class="hint">{{ 'lists.built_in_hint' | t }}</p>
+      }
+
       @if (config().bilingual) {
         <div class="form-group">
           <label>{{ 'lists.name_en' | t }} <span class="req">*</span></label>
           <input type="text" [value]="d.name_en" (input)="patchDraft({ name_en: $any($event.target).value })">
           @if (fieldErrors()['name_en']) { <span class="field-error">{{ fieldErrors()['name_en'] | t }}</span> }
+          @if (fieldErrors()['key']) { <span class="field-error">{{ fieldErrors()['key'] | t }}</span> }
         </div>
         <div class="form-group">
           <label>{{ 'lists.name_ar' | t }} <span class="req">*</span></label>
           <input type="text" dir="rtl" [value]="d.name_ar" (input)="patchDraft({ name_ar: $any($event.target).value })">
           @if (fieldErrors()['name_ar']) { <span class="field-error">{{ fieldErrors()['name_ar'] | t }}</span> }
+          @if (config().nameHintKey) { <span class="hint">{{ config().nameHintKey! | t }}</span> }
         </div>
       } @else {
         <div class="form-group">
@@ -281,7 +292,9 @@
         <label class="check-row">
           <input type="checkbox" [checked]="d.is_active" (change)="patchDraft({ is_active: $any($event.target).checked })">
           <span>{{ 'common.active' | t }}</span>
+          @if (config().activeHintKey) { <span class="hint">{{ config().activeHintKey! | t }}</span> }
         </label>
+        @if (fieldErrors()['is_active']) { <span class="field-error">{{ fieldErrors()['is_active'] | t }}</span> }
       }
     </div>
 
