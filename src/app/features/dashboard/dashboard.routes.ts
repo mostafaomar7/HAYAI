@@ -426,6 +426,58 @@ export const DASHBOARD_ROUTES: Routes = [
     data: { title: 'menu.hd.coordination' },
     loadComponent: () => import('./pages/hayai-doctors/coordination/hd-coordination').then(m => m.HdCoordinationPage)
   },
+  // HAYAI Doctors phase 1C (2026-12-11). Plan templates and forms are
+  // `hayai_doctors_content`; the rest is `hayai_doctors`.
+  {
+    path: 'hayai-doctors/plan-templates',
+    data: { title: 'menu.hd.plan_templates' },
+    loadComponent: () => import('./pages/hayai-doctors/content/hd-plan-templates').then(m => m.HdPlanTemplatesPage)
+  },
+  {
+    path: 'hayai-doctors/forms',
+    data: { title: 'menu.hd.forms' },
+    loadComponent: () => import('./pages/hayai-doctors/forms/hd-forms').then(m => m.HdFormsPage)
+  },
+  {
+    path: 'hayai-doctors/forms/new',
+    data: { title: 'menu.hd.forms' },
+    loadComponent: () => import('./pages/hayai-doctors/forms/hd-form').then(m => m.HdFormPage)
+  },
+  {
+    path: 'hayai-doctors/forms/:id',
+    data: { title: 'menu.hd.forms' },
+    loadComponent: () => import('./pages/hayai-doctors/forms/hd-form').then(m => m.HdFormPage)
+  },
+  {
+    path: 'hayai-doctors/plans',
+    data: { title: 'menu.hd.plans' },
+    loadComponent: () => import('./pages/hayai-doctors/plans/hd-plans').then(m => m.HdPlansPage)
+  },
+  {
+    path: 'hayai-doctors/ratings',
+    data: { title: 'menu.hd.ratings' },
+    loadComponent: () => import('./pages/hayai-doctors/ratings/hd-ratings').then(m => m.HdRatingsPage)
+  },
+  {
+    path: 'hayai-doctors/packages',
+    data: { title: 'menu.hd.packages' },
+    loadComponent: () => import('./pages/hayai-doctors/packages/hd-packages').then(m => m.HdPackagesPage)
+  },
+  {
+    path: 'hayai-doctors/subscriptions',
+    data: { title: 'menu.hd.subscriptions' },
+    loadComponent: () => import('./pages/hayai-doctors/subscriptions/hd-subscriptions').then(m => m.HdSubscriptionsPage)
+  },
+  {
+    path: 'hayai-doctors/finance',
+    data: { title: 'menu.hd.finance' },
+    loadComponent: () => import('./pages/hayai-doctors/finance/hd-finance').then(m => m.HdFinancePage)
+  },
+  {
+    path: 'hayai-doctors/analytics',
+    data: { title: 'menu.hd.analytics' },
+    loadComponent: () => import('./pages/hayai-doctors/analytics/hd-analytics').then(m => m.HdAnalyticsPage)
+  },
   {
     path: 'account-deletion-requests',
     data: { title: 'deletion_requests.title' },

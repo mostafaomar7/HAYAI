@@ -20,11 +20,11 @@
 
         <div class="panel">
           @for (row of group.rows; track row.key) {
-            <div class="setting" [class.dirty]="isDirty(row)">
+            <div class="setting" [class.dirty]="isDirty(row)" [attr.id]="row.key" [class.focus]="focusKey() === row.key">
               <div class="setting-text">
                 <span class="setting-name">{{ keyLabel(row.key) }}</span>
-                @if (row.description) {
-                  <span class="setting-desc">{{ row.description }}</span>
+                @if (descOf(row); as d) {
+                  <span class="setting-desc">{{ d }}</span>
                 }
                 @if (row.updated_at) {
                   <span class="setting-meta">
@@ -65,11 +65,16 @@
                              (input)="setTokens(row, $any($event.target).value)">
                       <!-- Empty and 0 are opposite instructions, so the line
                            below always says which of the three states this is. -->
-                      @switch (tokensState(row)) {
-                        @case ('uncapped') { <span class="state">{{ 'settings.tokens_uncapped' | t }}</span> }
-                        @case ('none') { <span class="state danger">{{ 'settings.tokens_none' | t }}</span> }
-                        @case ('capped') {
-                          <span class="state ok">{{ 'settings.tokens_capped' | t : { count: approxAnswers(row) } }}</span>
+                      @if (unitHint(row); as u) {
+                        <!-- Not an AI allowance: minutes, days, hours or piastres. -->
+                        <span class="state" data-unit-hint>{{ u }}</span>
+                      } @else {
+                        @switch (tokensState(row)) {
+                          @case ('uncapped') { <span class="state">{{ 'settings.tokens_uncapped' | t }}</span> }
+                          @case ('none') { <span class="state danger">{{ 'settings.tokens_none' | t }}</span> }
+                          @case ('capped') {
+                            <span class="state ok">{{ 'settings.tokens_capped' | t : { count: approxAnswers(row) } }}</span>
+                          }
                         }
                       }
                     </div>

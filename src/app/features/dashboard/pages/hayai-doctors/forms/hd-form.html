@@ -1,0 +1,337 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div class="head-line">
+        <a class="crumb" routerLink="/dashboard/hayai-doctors/forms">{{ back() }} {{ 'hd.fm.title' | t }}</a>
+        <h2>@if (isNew()) { {{ 'hd.fm.add' | t }} } @else { {{ pick(tpl(), 'title') || tpl()?.key }} }</h2>
+        @if (tpl(); as t) {
+          <span class="pill" data-status [ngClass]="'pill-' + t.approval_status">{{ 'hd.pw.st.' + t.approval_status | t }}</span>
+          <span class="pill pill-off" data-version>v{{ t.version }}</span>
+        }
+      </div>
+      @if (canManage() && tpl(); as t) {
+        <div class="action-bar">
+          @if (t.approval_status === 'draft') { <button class="btn-success" data-act="approve-form" (click)="approve()">{{ 'common.approve' | t }}</button> }
+          @if (t.approval_status !== 'archived') { <button class="btn-danger" data-act="archive-form" (click)="archive()">{{ 'hd.pw.archive' | t }}</button> }
+        </div>
+      }
+    </div>
+
+    @if (loading() || (!catalogue() && !failed())) {
+      <div class="section table-hint">{{ 'common.loading' | t }}</div>
+    } @else if (failed()) {
+      <div class="section table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></div>
+    } @else {
+      @let m = meta();
+      @let cat = catalogue()!;
+      <div class="as-grid">
+        <div class="as-main">
+          @if (tpl()?.approval_status === 'approved' && canManage()) { <div class="notice info" data-note="new-version" style="margin:16px 20px 0">{{ 'hd.fm.approved_note' | t }}</div> }
+          @if (tpl()?.approval_status === 'archived') { <div class="notice info" style="margin:16px 20px 0">{{ 'hd.fm.archived_note' | t }}</div> }
+          @if (draftExists()) {
+            <div class="notice warn" data-error="draft-exists" style="margin:16px 20px 0">{{ 'hd.code.FORM_TEMPLATE_DRAFT_EXISTS' | t }}
+              @if (newerDraft(); as d) { <a class="link-btn" [routerLink]="['/dashboard/hayai-doctors/forms', d.id]">{{ 'hd.fm.open_draft' | t : { v: d.version } }}</a> }
+            </div>
+          }
+          <fieldset [disabled]="readOnly()" style="border:0;padding:0;margin:0">
+            <div class="section">
+              <h3>{{ 'hd.fm.details' | t }}</h3>
+              <div class="three-col">
+                <div class="form-group">
+                  <label>{{ 'hd.key' | t }} @if (isNew()) { <span class="req">*</span> }</label>
+                  <input type="text" dir="ltr" class="mono-key" maxlength="64" data-f="key" [disabled]="!isNew()" [value]="m.key" (input)="setMeta('key', $any($event.target).value)" />
+                  @if (err('key'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.fm.key_hint' | t }}</span> }
+                </div>
+                <div class="form-group">
+                  <label>{{ 'hd.fm.scope' | t }}</label>
+                  <select data-f="scope" [disabled]="!isNew()" (change)="setMeta('scope', $any($event.target).value)">
+                    <option value="hayai" [selected]="m.scope === 'hayai'">{{ 'hd.fm.sc.hayai' | t }}</option>
+                    <option value="specialty" [selected]="m.scope === 'specialty'">{{ 'hd.fm.sc.specialty' | t }}</option>
+                  </select>
+                </div>
+                @if (m.scope === 'specialty') {
+                  <div class="form-group">
+                    <label>{{ 'hd.sp.specialty' | t }} <span class="req">*</span></label>
+                    @if (specs().length) {
+                      <select data-f="care_specialty_id" [disabled]="!isNew()" (change)="setMeta('care_specialty_id', $any($event.target).value)">
+                        <option value="">—</option>
+                        @for (sp of specs(); track sp.id) { <option [value]="sp.id" [selected]="m.care_specialty_id === '' + sp.id">{{ pick(sp) }}</option> }
+                      </select>
+                    } @else {
+                      <input type="number" min="1" dir="ltr" data-f="care_specialty_id" [disabled]="!isNew()" [value]="m.care_specialty_id" (input)="setMeta('care_specialty_id', $any($event.target).value)" />
+                    }
+                    @if (err('care_specialty_id'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                }
+                <div class="form-group">
+                  <label>{{ 'hd.fm.purpose' | t }}</label>
+                  <select data-f="purpose" (change)="setMeta('purpose', $any($event.target).value)">
+                    @for (p of purposes; track p) { <option [value]="p" [selected]="m.purpose === p">{{ 'hd.fm.pu.' + p | t }}</option> }
+                  </select>
+                </div>
+              </div>
+              <div class="two-col">
+                <div class="form-group">
+                  <label>{{ 'hd.tpl.title_en' | t }}</label>
+                  <input type="text" dir="ltr" maxlength="150" data-f="title_en" [value]="m.title_en" (input)="setMeta('title_en', $any($event.target).value)" />
+                  @if (err('title_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+                </div>
+                <div class="form-group">
+                  <label>{{ 'hd.tpl.title_ar' | t }}</label>
+                  <input type="text" dir="rtl" maxlength="150" data-f="title_ar" [value]="m.title_ar" (input)="setMeta('title_ar', $any($event.target).value)" />
+                  @if (err('title_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+                </div>
+                <div class="form-group">
+                  <label>{{ 'hd.pk.desc_en' | t }}</label>
+                  <textarea rows="2" dir="ltr" maxlength="1000" data-f="description_en" [value]="m.description_en" (input)="setMeta('description_en', $any($event.target).value)"></textarea>
+                </div>
+                <div class="form-group">
+                  <label>{{ 'hd.pk.desc_ar' | t }}</label>
+                  <textarea rows="2" dir="rtl" maxlength="1000" data-f="description_ar" [value]="m.description_ar" (input)="setMeta('description_ar', $any($event.target).value)"></textarea>
+                </div>
+                <div class="form-group">
+                  <label>{{ 'hd.pw.source' | t }}</label>
+                  <input type="text" maxlength="150" data-f="source" [value]="m.source" (input)="setMeta('source', $any($event.target).value)" />
+                </div>
+                <div class="form-group">
+                  <label>{{ 'hd.pw.source_ref' | t }}</label>
+                  <input type="text" maxlength="255" data-f="source_ref" [value]="m.source_ref" (input)="setMeta('source_ref', $any($event.target).value)" />
+                </div>
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="section-head">
+                <div>
+                  <h3>{{ 'hd.fm.questions' | t }} <span class="hint">({{ fields().length }}/{{ limits().fields }})</span></h3>
+                  <span class="hint">{{ 'hd.fm.questions_hint' | t }}</span>
+                </div>
+                @if (!readOnly() && fields().length < limits().fields) { <button type="button" class="btn-secondary btn-sm" data-act="add-question" (click)="addQuestion()">{{ 'hd.fm.add_question' | t }}</button> }
+              </div>
+              @if (errors()['fields']; as e) { <span class="field-error">{{ e | t }}</span> }
+              @for (q of fields(); track $index; let i = $index) {
+                <div class="q-card" [attr.data-q]="i" [class.has-error]="qErr(i)">
+                  <div class="q-head">
+                    <button type="button" class="link-btn" data-act="toggle-q" (click)="toggle(i)">{{ open() === i ? '▾' : '▸' }}</button>
+                    <strong class="q-title">{{ i + 1 }}. {{ (i18n.lang() === 'ar' ? (q.label_ar || q.label_en) : (q.label_en || q.label_ar)) || ('hd.fm.untitled' | t) }}</strong>
+                    <span class="pill pill-off">{{ typeLabel(q.type) }}</span>
+                    @if (q.required) { <span class="pill pill-planned">{{ 'hd.ps.required' | t }}</span> }
+                    @if (q.show_if?.field) { <span class="pill pill-later">{{ 'hd.fm.conditional' | t }}</span> }
+                    <span class="spacer"></span>
+                    @if (!readOnly()) {
+                      <button type="button" class="icon-btn" data-act="up" [disabled]="i === 0" (click)="move(i, -1)">↑</button>
+                      <button type="button" class="icon-btn" data-act="down" [disabled]="i === fields().length - 1" (click)="move(i, 1)">↓</button>
+                      <button type="button" class="link-btn danger" data-act="remove-q" (click)="remove(i)">×</button>
+                    }
+                  </div>
+                  @if (qErr(i) && open() !== i) { <span class="field-error">{{ qErr(i)! | t }}</span> }
+                  @if (open() === i) {
+                    <div class="three-col">
+                      <div class="form-group">
+                        <label>{{ 'hd.key' | t }} <span class="req">*</span></label>
+                        <input type="text" dir="ltr" class="mono-key" maxlength="48" data-f="q_key" [value]="q.key" (input)="set(i, 'key', $any($event.target).value)" />
+                        @if (err('fields.' + i + '.key'); as e) { <span class="field-error">{{ e | t }}</span> }
+                      </div>
+                      <div class="form-group">
+                        <label>{{ 'common.type' | t }}</label>
+                        <select data-f="q_type" (change)="setType(i, $any($event.target).value)">
+                          @for (ty of cat.types; track ty.key) { <option [value]="ty.key" [selected]="q.type === ty.key">{{ pick(ty, 'label') }}</option> }
+                        </select>
+                      </div>
+                      <label class="switch" style="align-self:end;margin-bottom:10px"><input type="checkbox" data-f="q_required" [checked]="q.required" (change)="set(i, 'required', $any($event.target).checked)" /> {{ 'hd.ps.required' | t }}</label>
+                    </div>
+                    <div class="two-col">
+                      <div class="form-group">
+                        <label>{{ 'hd.fm.q_en' | t }}</label>
+                        <input type="text" dir="ltr" maxlength="300" data-f="q_label_en" [value]="q.label_en ?? ''" (input)="setText(i, 'label_en', $any($event.target).value)" />
+                        @if (err('fields.' + i + '.label_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+                      </div>
+                      <div class="form-group">
+                        <label>{{ 'hd.fm.q_ar' | t }}</label>
+                        <input type="text" dir="rtl" maxlength="300" data-f="q_label_ar" [value]="q.label_ar ?? ''" (input)="setText(i, 'label_ar', $any($event.target).value)" />
+                        @if (err('fields.' + i + '.label_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+                      </div>
+                      <div class="form-group">
+                        <label>{{ 'hd.fm.help_en' | t }}</label>
+                        <input type="text" dir="ltr" maxlength="500" [value]="q.help_en ?? ''" (input)="setText(i, 'help_en', $any($event.target).value)" />
+                      </div>
+                      <div class="form-group">
+                        <label>{{ 'hd.fm.help_ar' | t }}</label>
+                        <input type="text" dir="rtl" maxlength="500" [value]="q.help_ar ?? ''" (input)="setText(i, 'help_ar', $any($event.target).value)" />
+                      </div>
+                    </div>
+
+                    <!-- the type's own settings -->
+                    <div class="type-box" [attr.data-settings]="q.type">
+                      @switch (q.type) {
+                        @case ('text') {
+                          <div class="three-col">
+                            <div class="form-group"><label>{{ 'hd.fm.max_length' | t }}</label><input type="number" min="1" [attr.max]="limits().text_max_length" dir="ltr" [value]="q['max_length'] ?? ''" (input)="setNum(i, 'max_length', $any($event.target).value)" /></div>
+                            <label class="switch" style="align-self:end;margin-bottom:10px"><input type="checkbox" [checked]="q['multiline']" (change)="set(i, 'multiline', $any($event.target).checked)" /> {{ 'hd.fm.multiline' | t }}</label>
+                          </div>
+                        }
+                        @case ('number') {
+                          <div class="three-col">
+                            <div class="form-group"><label>{{ 'hd.fm.min' | t }}</label><input type="number" dir="ltr" [value]="q['min'] ?? ''" (input)="setNum(i, 'min', $any($event.target).value)" /></div>
+                            <div class="form-group"><label>{{ 'hd.fm.max' | t }}</label><input type="number" dir="ltr" [value]="q['max'] ?? ''" (input)="setNum(i, 'max', $any($event.target).value)" /></div>
+                            <div class="form-group"><label>{{ 'hd.ps.unit' | t }}</label>
+                              <select (change)="set(i, 'unit', $any($event.target).value || null)">
+                                <option value="">—</option>
+                                @for (u of cat.units; track u.key) { <option [value]="u.key" [selected]="q['unit'] === u.key">{{ pick(u, 'label') }}</option> }
+                              </select>
+                            </div>
+                            <label class="switch"><input type="checkbox" [checked]="q['integer']" (change)="set(i, 'integer', $any($event.target).checked)" /> {{ 'hd.fm.integer' | t }}</label>
+                          </div>
+                        }
+                        @case ('datetime') {
+                          <div class="three-col">
+                            <div class="form-group"><label>{{ 'hd.fm.mode' | t }}</label>
+                              <select (change)="set(i, 'mode', $any($event.target).value)">
+                                @for (md of cat.datetime_modes; track md) { <option [value]="md" [selected]="q['mode'] === md">{{ 'hd.fm.dm.' + md | t }}</option> }
+                              </select>
+                            </div>
+                            <label class="switch" style="align-self:end;margin-bottom:10px"><input type="checkbox" [checked]="q['not_future']" (change)="set(i, 'not_future', $any($event.target).checked)" /> {{ 'hd.fm.not_future' | t }}</label>
+                            <label class="switch" style="align-self:end;margin-bottom:10px"><input type="checkbox" [checked]="q['not_past']" (change)="set(i, 'not_past', $any($event.target).checked)" /> {{ 'hd.fm.not_past' | t }}</label>
+                          </div>
+                        }
+                        @case ('body_map') {
+                          <div class="three-col">
+                            <div class="form-group"><label>{{ 'hd.fm.max_marks' | t }}</label><input type="number" min="1" max="30" dir="ltr" [value]="q['max_marks'] ?? ''" (input)="setNum(i, 'max_marks', $any($event.target).value)" />
+                              @if (err('fields.' + i + '.max_marks'); as e) { <span class="field-error">{{ e | t }}</span> }</div>
+                            <label class="switch" style="align-self:end;margin-bottom:10px"><input type="checkbox" [checked]="q['with_severity']" (change)="set(i, 'with_severity', $any($event.target).checked)" /> {{ 'hd.fm.with_severity' | t }}</label>
+                          </div>
+                          <label class="hint">{{ 'hd.fm.regions' | t }}</label>
+                          <div class="cap-grid">
+                            @for (r of cat.body_regions; track r.key) { <label class="checkbox"><input type="checkbox" [checked]="has(i, 'regions', r.key)" (change)="togglePick(i, 'regions', r.key, $any($event.target).checked)" /> {{ pick(r, 'label') }}</label> }
+                          </div>
+                        }
+                        @case ('measurement') {
+                          <div class="three-col">
+                            <div class="form-group"><label>{{ 'hd.fm.min' | t }}</label><input type="number" dir="ltr" [value]="q['min'] ?? ''" (input)="setNum(i, 'min', $any($event.target).value)" /></div>
+                            <div class="form-group"><label>{{ 'hd.fm.max' | t }}</label><input type="number" dir="ltr" [value]="q['max'] ?? ''" (input)="setNum(i, 'max', $any($event.target).value)" /></div>
+                          </div>
+                          <label class="hint">{{ 'hd.fm.units' | t }}</label>
+                          <div class="cap-grid">
+                            @for (u of cat.units; track u.key) { <label class="checkbox"><input type="checkbox" [attr.data-unit]="u.key" [checked]="has(i, 'units', u.key)" (change)="togglePick(i, 'units', u.key, $any($event.target).checked)" /> {{ pick(u, 'label') }}</label> }
+                          </div>
+                          @if (err('fields.' + i + '.units'); as e) { <span class="field-error">{{ e | t }}</span> }
+                        }
+                        @case ('rating') {
+                          <div class="three-col">
+                            <div class="form-group"><label>{{ 'hd.fm.min' | t }}</label>
+                              <select (change)="set(i, 'min', +$any($event.target).value)"><option value="0" [selected]="q['min'] === 0">0</option><option value="1" [selected]="q['min'] !== 0">1</option></select>
+                            </div>
+                            <div class="form-group"><label>{{ 'hd.fm.max' | t }}</label><input type="number" min="2" max="10" dir="ltr" [value]="q['max'] ?? ''" (input)="setNum(i, 'max', $any($event.target).value)" />
+                              @if (err('fields.' + i + '.max'); as e) { <span class="field-error">{{ e | t }}</span> }</div>
+                          </div>
+                          <div class="two-col">
+                            <input type="text" dir="ltr" maxlength="80" [placeholder]="'hd.fm.min_label_en' | t" [value]="q['min_label_en'] ?? ''" (input)="setText(i, 'min_label_en', $any($event.target).value)" />
+                            <input type="text" dir="rtl" maxlength="80" [placeholder]="'hd.fm.min_label_ar' | t" [value]="q['min_label_ar'] ?? ''" (input)="setText(i, 'min_label_ar', $any($event.target).value)" />
+                            <input type="text" dir="ltr" maxlength="80" [placeholder]="'hd.fm.max_label_en' | t" [value]="q['max_label_en'] ?? ''" (input)="setText(i, 'max_label_en', $any($event.target).value)" />
+                            <input type="text" dir="rtl" maxlength="80" [placeholder]="'hd.fm.max_label_ar' | t" [value]="q['max_label_ar'] ?? ''" (input)="setText(i, 'max_label_ar', $any($event.target).value)" />
+                          </div>
+                        }
+                        @case ('tooth_chart') {
+                          <div class="three-col">
+                            <div class="form-group"><label>{{ 'hd.fm.max_teeth' | t }}</label><input type="number" min="1" max="52" dir="ltr" [value]="q['max_teeth'] ?? ''" (input)="setNum(i, 'max_teeth', $any($event.target).value)" /></div>
+                            <label class="switch" style="align-self:end;margin-bottom:10px"><input type="checkbox" [checked]="q['allow_primary']" (change)="set(i, 'allow_primary', $any($event.target).checked)" /> {{ 'hd.fm.allow_primary' | t }}</label>
+                          </div>
+                          <div class="form-group"><label>{{ 'hd.fm.tooth_conditions' | t }}</label><textarea rows="3" [value]="linesOf(i, 'conditions')" (change)="setLines(i, 'conditions', $any($event.target).value)"></textarea><span class="hint">{{ 'hd.fm.one_per_line' | t }}</span></div>
+                        }
+                        @default {
+                          @if (isFile(q.type)) {
+                            <div class="three-col">
+                              <div class="form-group"><label>{{ 'hd.fm.max_files' | t }}</label><input type="number" min="1" [attr.max]="fileInfo(q.type)?.max_files" dir="ltr" [placeholder]="fileInfo(q.type)?.max_files ?? ''" [value]="q['max_files'] ?? ''" (input)="setNum(i, 'max_files', $any($event.target).value)" /></div>
+                              <div class="form-group"><label>{{ 'hd.fm.max_size' | t }}</label><input type="number" min="1" [attr.max]="fileInfo(q.type)?.max_size_mb" dir="ltr" [placeholder]="fileInfo(q.type)?.max_size_mb ?? ''" [value]="q['max_size_mb'] ?? ''" (input)="setNum(i, 'max_size_mb', $any($event.target).value)" /></div>
+                            </div>
+                            <span class="hint">{{ 'hd.fm.extensions' | t }}: <bdi dir="ltr">{{ (fileInfo(q.type)?.extensions ?? []).join(', ') }}</bdi></span>
+                          }
+                        }
+                      }
+                      @if (q.type === 'single_choice' || q.type === 'multiple_choice') {
+                        @if (q.type === 'multiple_choice') {
+                          <div class="three-col">
+                            <div class="form-group"><label>{{ 'hd.fm.min_selected' | t }}</label><input type="number" min="0" dir="ltr" [value]="q['min_selected'] ?? ''" (input)="setNum(i, 'min_selected', $any($event.target).value)" /></div>
+                            <div class="form-group"><label>{{ 'hd.fm.max_selected' | t }}</label><input type="number" min="1" dir="ltr" [value]="q['max_selected'] ?? ''" (input)="setNum(i, 'max_selected', $any($event.target).value)" /></div>
+                          </div>
+                        }
+                        <div class="section-head" style="margin:8px 0 4px">
+                          <span class="hint">{{ 'hd.fm.options' | t }} ({{ options(i).length }}/{{ limits().options }})</span>
+                          @if (!readOnly() && options(i).length < limits().options) { <button type="button" class="btn-secondary btn-sm" data-act="add-option" (click)="addOption(i)">{{ 'common.add' | t }}</button> }
+                        </div>
+                        @for (o of options(i); track $index; let j = $index) {
+                          <div class="row-edit opt-row" [attr.data-option]="j">
+                            <input type="text" dir="ltr" class="mono-key" maxlength="40" [placeholder]="'hd.key' | t" [value]="o.key" (input)="setOption(i, j, 'key', $any($event.target).value)" />
+                            <input type="text" dir="ltr" maxlength="150" [placeholder]="'hd.as.label_en' | t" [value]="o.label_en" (input)="setOption(i, j, 'label_en', $any($event.target).value)" />
+                            <input type="text" dir="rtl" maxlength="150" [placeholder]="'hd.as.label_ar' | t" [value]="o.label_ar" (input)="setOption(i, j, 'label_ar', $any($event.target).value)" />
+                            @if (!readOnly()) { <button type="button" class="link-btn danger" (click)="removeOption(i, j)">×</button> }
+                          </div>
+                          @if (err('fields.' + i + '.options.' + j); as e) { <span class="field-error">{{ e | t }}</span> }
+                        }
+                        @if (errors()['fields.' + i + '.options']; as e) { <span class="field-error">{{ e | t }}</span> }
+                      }
+                    </div>
+
+                    <!-- show only if -->
+                    <div class="show-if">
+                      <span class="hint">{{ 'hd.fm.show_if' | t }}</span>
+                      <div class="row-edit showif-row">
+                        <select data-f="show_if_field" (change)="setShowIf(i, 'field', $any($event.target).value)">
+                          <option value="">{{ 'hd.fm.always' | t }}</option>
+                          @for (x of earlier(i); track x.key) { <option [value]="x.key" [selected]="q.show_if?.field === x.key">{{ x.key }}</option> }
+                        </select>
+                        @if (q.show_if?.field) {
+                          <select data-f="show_if_op" (change)="setShowIf(i, 'op', $any($event.target).value)">
+                            @for (op of cat.conditions; track op) { <option [value]="op" [selected]="q.show_if?.op === op">{{ condName(op) }}</option> }
+                          </select>
+                          @if (q.show_if?.op !== 'answered' && q.show_if?.op !== 'not_answered') {
+                            @if (choicesOf(q.show_if!.field).length) {
+                              <select data-f="show_if_value" (change)="setShowIf(i, 'value', $any($event.target).value)">
+                                <option value="">—</option>
+                                @for (c of choicesOf(q.show_if!.field); track c.key) { <option [value]="c.key" [selected]="q.show_if?.value === c.key">{{ pick(c, 'label') || c.key }}</option> }
+                              </select>
+                            } @else {
+                              <input type="text" data-f="show_if_value" [value]="q.show_if?.value ?? ''" (input)="setShowIf(i, 'value', $any($event.target).value)" />
+                            }
+                          }
+                        }
+                      </div>
+                      @if (err('fields.' + i + '.show_if'); as e) { <span class="field-error">{{ e | t }}</span> }
+                    </div>
+                    @if (qErr(i); as e) { <span class="field-error" data-q-error>{{ e | t }}</span> }
+                  }
+                </div>
+              } @empty { <p class="hint">{{ 'hd.fm.no_questions' | t }}</p> }
+            </div>
+          </fieldset>
+        </div>
+
+        <aside class="as-preview">
+          <div class="preview-head"><strong>{{ 'hd.fm.versions' | t }}</strong></div>
+          @if (isNew()) { <p class="hint">{{ 'hd.fm.versions_new' | t }}</p> }
+          <ul class="opt-list" data-versions>
+            @for (v of versions(); track v.id) {
+              <li [class.off]="v.id !== id()">
+                <div class="opt-line">
+                  @if (v.id === id()) { <strong>v{{ v.version }}</strong> } @else { <a class="link-btn" [routerLink]="['/dashboard/hayai-doctors/forms', v.id]">v{{ v.version }}</a> }
+                  <span class="pill" [ngClass]="'pill-' + v.approval_status">{{ 'hd.pw.st.' + v.approval_status | t }}</span>
+                  <span class="spacer"></span>
+                  <bdi dir="ltr" class="hint">{{ when(v.approved_at || v.updated_at) }}</bdi>
+                </div>
+              </li>
+            }
+          </ul>
+          <p class="hint" style="margin-top:10px">{{ 'hd.fm.versions_hint' | t }}</p>
+        </aside>
+      </div>
+      @if (!readOnly() && dirty()) {
+        <div class="save-bar sticky-save">
+          <span>{{ (tpl()?.approval_status === 'approved' ? 'hd.fm.save_as_new' : 'hd.unsaved') | t }}</span>
+          <span style="flex:1"></span>
+          @if (!isNew()) { <button class="btn-secondary" (click)="load()">{{ 'hd.discard' | t }}</button> }
+          <button class="btn-primary" data-act="save-form" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button>
+        </div>
+      }
+    }
+  </div>
+</div>

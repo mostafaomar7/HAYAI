@@ -16,6 +16,8 @@
             <span class="sub">{{ pick(mm.specialty) }} · {{ mm.team ? pick(mm.team) : ('hd.mem.no_team' | t) }} · {{ label('roles', mm.role, mm.role_label) }}</span>
             <div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <span class="pill" data-status [ngClass]="'pill-' + mm.status">{{ label('membership_statuses', mm.status, mm.status_label) }}</span>
+              @if (mm.awaiting_activation && activationOn() !== false) { <span class="pill pill-awaiting" data-awaiting>{{ 'hd.mem.awaiting' | t }}</span> }
+              @else if (mm.activated_at) { <span class="sub" style="display:inline" data-activated>· {{ 'hd.mem.activated_at' | t : { at: when(mm.activated_at) } }}</span> }
               <span class="sub" style="display:inline">{{ (mm.on_shift ? 'hd.mem.on_shift' : 'hd.mem.off_shift') | t }}</span>
               <span class="sub" style="display:inline">· {{ 'hd.mem.joined' | t }} <bdi dir="ltr">{{ when(mm.joined_at) }}</bdi></span>
             </div>
@@ -32,6 +34,10 @@
           </label>
           @if (canManage()) {
             <div class="action-bar">
+              @if (mm.status === 'active' && activationOn() !== false) {
+                @if (mm.awaiting_activation) { <button class="btn-success" data-act="activate" [disabled]="acting()" (click)="activate()">{{ 'hd.mem.activate' | t }}</button> }
+                @else if (mm.activated_at) { <button class="btn-secondary" data-act="deactivate" [disabled]="acting()" (click)="deactivate()">{{ 'hd.mem.deactivate' | t }}</button> }
+              }
               @if (mm.status === 'active') { <button class="btn-secondary" data-act="suspend" [disabled]="acting()" (click)="suspend()">{{ 'hd.mem.suspend' | t }}</button> }
               @if (mm.status === 'suspended') { <button class="btn-success" data-act="reactivate" [disabled]="acting()" (click)="reactivate()">{{ 'hd.mem.reactivate' | t }}</button> }
               @if (mm.status !== 'ended') { <button class="btn-danger" data-act="end" [disabled]="acting()" (click)="end()">{{ 'hd.mem.end' | t }}</button> }
@@ -40,6 +46,7 @@
         </div>
       </div>
 
+      @if (activationOn() === false && mm.status === 'active') { <div class="notice info" style="margin:0 20px 12px" data-note="activation-off">{{ 'hd.mem.activation_off' | t }}</div> }
       <div class="tabs">
         @for (t of ['profile', 'shifts', 'leaves', 'audit']; track t) {
           <button type="button" class="tab" [attr.data-tab]="t" [class.active]="tab() === t" (click)="setTab($any(t))">{{ 'hd.mem.tab.' + t | t }}</button>

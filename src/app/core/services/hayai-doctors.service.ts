@@ -256,6 +256,10 @@ export interface HdMembership {
   ended_at?: string | null;
   end_reason?: string | null;
   shifts?: HdShift[];
+  /** 1C K: hidden from patients until an admin activates the doctor. */
+  activated_at?: string | null;
+  awaiting_activation?: boolean;
+  awaiting_activation_label?: string | null;
 }
 
 export interface HdMembershipBody {
@@ -553,6 +557,393 @@ export interface HdSafetyEvent {
   resolved_at: string | null;
 }
 
+// ------------------------------------------------------------ phase 1C
+
+export type HdQuery = Record<string, string | number | boolean | null | undefined>;
+export interface HdNamed { id: number; key?: string; name?: string; name_en?: string; name_ar?: string; }
+
+// ---- A: appointments (area hayai_doctors_coordination), metadata only
+export const HD_APPT_STATUSES = ['held', 'proposed', 'confirmed', 'completed', 'cancelled', 'no_show', 'expired'] as const;
+
+export interface HdAppointmentAudit { action: string; actor_role: string | null; actor_user_id: number | null; at: string; starts_at: string | null; reason: string | null; }
+
+export interface HdAppointment {
+  id: number;
+  status: string;
+  status_label?: string | null;
+  consultation_type: 'online' | 'clinic' | string;
+  consultation_type_label?: string | null;
+  starts_at: string;
+  ends_at: string;
+  duration_minutes: number | null;
+  specialty: HdNamed | null;
+  doctor: { membership_id: number; name: string; profile_image?: string | null; title?: string | null; specialty?: string | null } | null;
+  patient: { id: number; first_name: string | null } | null;
+  care_request_id: number | null;
+  series_id: number | string | null;
+  booked_by: string | null;
+  cancelled_by: string | null;
+  cancel_code: string | null;
+  cancel_code_label?: string | null;
+  no_show_party: string | null;
+  rescheduled_count: number | null;
+  created_at: string | null;
+  confirmed_at: string | null;
+  cancelled_at: string | null;
+  audits?: HdAppointmentAudit[];
+}
+
+// ---- B: plan settings per specialty
+export interface HdTrackingParameter { key: string; name_en: string; name_ar: string; unit?: string | null; }
+export interface HdDefaultTask {
+  key?: string | null;
+  title: string;
+  description?: string | null;
+  frequency: 'daily' | 'weekly';
+  weekdays?: number[] | null;
+  time_of_day?: string | null;
+  reminder?: boolean | null;
+}
+export interface HdPlanSettings {
+  care_specialty_id: number;
+  specialty_key: string;
+  customised: boolean;
+  plan_type: string;
+  label_en: string | null;
+  label_ar: string | null;
+  default_label: { en: string; ar: string };
+  tracking_parameters: HdTrackingParameter[];
+  required_measurements: string[];
+  default_tasks: HdDefaultTask[];
+  review_frequency_days: number | null;
+  package_permissions: string[];
+  choices: { plan_types: { key: string; label: string }[]; package_types: { key: string; label_en: string; label_ar: string; label?: string }[] };
+}
+export type HdPlanSettingsBody = Partial<Pick<HdPlanSettings, 'plan_type' | 'label_en' | 'label_ar' | 'tracking_parameters' | 'required_measurements' | 'default_tasks' | 'review_frequency_days' | 'package_permissions'>>;
+
+// ---- C: HAYAI plan templates (area hayai_doctors_content)
+export const HD_PLAN_CATEGORIES = ['diabetes', 'kidney', 'heart', 'obesity', 'pregnancy', 'children', 'sports', 'other'] as const;
+export interface HdPlanMeasurement { key?: string | null; name: string; unit?: string | null; frequency: string; target?: string | null; }
+export interface HdPlanFollowUp { after_days: number; type: string; note?: string | null; }
+export interface HdPlanMessage { kind: string; body: string; time_of_day?: string | null; weekdays?: number[] | null; offset_minutes?: number | null; }
+export interface HdPlanContent {
+  goals?: string[];
+  instructions?: string | null;
+  tasks?: HdDefaultTask[];
+  measurements?: HdPlanMeasurement[];
+  follow_up?: HdPlanFollowUp[];
+  scheduled_messages?: HdPlanMessage[];
+  sections?: { title: string; body: string }[];
+}
+export interface HdPlanTemplate {
+  id: number;
+  scope: string;
+  scope_label?: string | null;
+  care_specialty_id: number | null;
+  plan_type: string;
+  title: string;
+  category: string | null;
+  category_label?: string | null;
+  language: 'en' | 'ar' | null;
+  description: string | null;
+  duration_days: number | null;
+  approval_status: 'draft' | 'approved' | 'archived' | string;
+  source: string | null;
+  source_ref: string | null;
+  usage_count: number | null;
+  content: HdPlanContent | null;
+  approved_at: string | null;
+  updated_at: string | null;
+}
+export type HdPlanTemplateBody = Partial<Pick<HdPlanTemplate, 'title' | 'source' | 'source_ref' | 'care_specialty_id' | 'category' | 'language' | 'description' | 'duration_days' | 'plan_type' | 'content'>>;
+
+// ---- D: care plans (metadata only)
+export const HD_PLAN_STATUSES = ['draft', 'sent', 'accepted', 'active', 'suspended', 'ended', 'declined', 'superseded'] as const;
+export interface HdCarePlan {
+  id: number;
+  care_request_id: number;
+  patient_id: number | null;
+  care_specialty_id: number | null;
+  specialty_key: string | null;
+  care_membership_id: number | null;
+  plan_type: string;
+  status: string;
+  status_label?: string | null;
+  latest_version_no: number | null;
+  end_reason: string | null;
+  created_at: string | null;
+  published_at: string | null;
+  accepted_at: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  versions?: { version_no: number; status: string; care_membership_id: number | null; start_date: string | null; end_date: string | null; created_at: string | null; opened_at: string | null; responded_at: string | null }[];
+  events?: { id: number; action: string; action_label?: string | null; actor_role: string | null; actor_name: string | null; version_id: number | null; reason: null; at: string }[];
+}
+
+// ---- E: form templates (area hayai_doctors_content)
+export const HD_FORM_PURPOSES = ['assessment', 'follow_up_survey', 'check_in', 'preparation', 'other'] as const;
+export interface HdFieldTypeInfo { key: string; label?: string; label_en: string; label_ar: string; is_file: boolean; extensions?: string[]; max_size_mb?: number; max_files?: number; }
+export interface HdKeyLabel { key: string; label?: string; label_en: string; label_ar: string; }
+export interface HdFieldTypes {
+  types: HdFieldTypeInfo[];
+  conditions: string[];
+  datetime_modes: string[];
+  units: HdKeyLabel[];
+  body_regions: HdKeyLabel[];
+  body_sides: string[];
+  teeth: { notation: string; permanent: number[]; primary: number[] };
+  limits: { fields: number; options: number; text_max_length: number };
+}
+/** A question: the common keys plus its type's own settings, kept as sent. */
+export interface HdFormField {
+  key: string;
+  type: string;
+  label_en?: string | null;
+  label_ar?: string | null;
+  help_en?: string | null;
+  help_ar?: string | null;
+  required?: boolean;
+  show_if?: { field: string; op: string; value?: unknown } | null;
+  [setting: string]: unknown;
+}
+export interface HdFormTemplate {
+  id: number;
+  key: string;
+  version: number;
+  scope: 'hayai' | 'specialty' | string;
+  scope_label?: string | null;
+  care_specialty_id: number | null;
+  purpose: string;
+  purpose_label?: string | null;
+  title?: string | null;
+  title_en: string | null;
+  title_ar: string | null;
+  description_en: string | null;
+  description_ar: string | null;
+  approval_status: 'draft' | 'approved' | 'archived' | string;
+  approval_status_label?: string | null;
+  is_mine?: boolean;
+  questions_count: number | null;
+  approved_at: string | null;
+  updated_at: string | null;
+  created_at?: string | null;
+  source: string | null;
+  source_ref: string | null;
+  fields?: HdFormField[];
+}
+export type HdFormTemplateBody = Partial<Pick<HdFormTemplate, 'key' | 'scope' | 'care_specialty_id' | 'title_en' | 'title_ar' | 'purpose' | 'description_en' | 'description_ar' | 'source' | 'source_ref' | 'fields'>>;
+
+// ---- F: ratings
+export const HD_RATING_KINDS = ['doctor', 'service', 'conversation'] as const;
+export const HD_RATING_OCCASIONS = ['request_closed', 'follow_up', 'appointment', 'video_session'] as const;
+export interface HdRatingReason { key: string; label_en: string; label_ar: string; tone: 'positive' | 'negative' | null; label?: string; }
+export interface HdRatingConfigValues {
+  enabled: boolean;
+  after_follow_up: boolean;
+  follow_up_kinds: string[];
+  on_close: boolean;
+  close_kinds: string[];
+  valid_days: number;
+  reasons: Record<string, HdRatingReason[]>;
+}
+export interface HdRatingConfig {
+  care_specialty_id: number;
+  config: HdRatingConfigValues;
+  defaults: HdRatingConfigValues;
+  customised: boolean;
+  kinds: { key: string; label: string }[];
+  tones: string[];
+}
+export interface HdRating {
+  id: number;
+  kind: string;
+  kind_label?: string | null;
+  occasion: string;
+  occasion_label?: string | null;
+  stars: number;
+  reasons: { key: string; label: string }[];
+  comment: string | null;
+  specialty: HdNamed | null;
+  care_request_id: number | null;
+  occasion_reference: unknown;
+  patient: { id: number; name: string } | null;
+  doctor: { membership_id: number; name: string } | null;
+  share_with_doctor: boolean;
+  created_at: string;
+}
+export interface HdAvg { average: number | null; count: number; }
+export interface HdRatingSummary { averages: Record<string, HdAvg>; distribution: Record<string, Record<string, number>>; }
+
+// ---- G: medical-update fields
+export interface HdMedicalField { key: string; label_en: string; label_ar: string; required?: boolean; max_length?: number | null; label?: string; }
+export interface HdMedicalUpdates {
+  care_specialty_id: number;
+  fields: HdMedicalField[];
+  defaults: HdMedicalField[];
+  customised: boolean;
+  limits: { title_max: number; field_max: number; max_fields: number };
+}
+
+// ---- H: packages
+export const HD_PACKAGE_TYPES = ['free_initial', 'single_consultation', 'weekly_follow_up', 'monthly_follow_up', 'quarterly_follow_up', 'annual_follow_up', 'family'] as const;
+export interface HdPackage {
+  id: number;
+  care_specialty_id: number;
+  specialty: HdNamed | null;
+  type: string;
+  type_label?: string | null;
+  status: string;
+  status_label?: string | null;
+  name_en: string | null;
+  name_ar: string | null;
+  description_en: string | null;
+  description_ar: string | null;
+  consultations: number | null;
+  plan_reviews: number | null;
+  messages: number | null;
+  duration_days: number | null;
+  response_minutes: number | null;
+  consultation_types: string[];
+  price: number;
+  currency: string;
+  doctor_share_percent: number | null;
+  resolved_share_percent: number | null;
+  max_members: number | null;
+  repeat_after_days: number | null;
+  is_active: boolean;
+  sort_order: number;
+  care_membership_id: number | null;
+  care_request_id: number | null;
+  proposal_note: string | null;
+  decision_note: string | null;
+  decided_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+export type HdPackageBody = Partial<Pick<HdPackage, 'type' | 'name_en' | 'name_ar' | 'description_en' | 'description_ar' | 'consultations' | 'plan_reviews' | 'messages' | 'duration_days' | 'response_minutes' | 'consultation_types' | 'price' | 'doctor_share_percent' | 'max_members' | 'repeat_after_days' | 'is_active' | 'sort_order'>>;
+
+// ---- I: subscriptions
+export interface HdUsage { limit: number | null; used: number; remaining: number | null; }
+export interface HdSubscription {
+  id: number;
+  status: string;
+  status_label?: string | null;
+  payment_status: string;
+  payment_status_label?: string | null;
+  care_request_id: number | null;
+  specialty: HdNamed | null;
+  package: { id: number; type: string; type_label?: string | null; name: string; duration_days: number | null; response_minutes: number | null; consultation_types: string[]; consultation_types_label?: string | null; max_members: number | null; description: string | null } | null;
+  price: number;
+  currency: string;
+  usage: Record<string, HdUsage> | null;
+  consented_at: string | null;
+  terms_version: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  ended_at: string | null;
+  end_reason: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  expired_at: string | null;
+  created_at: string | null;
+  patient: { id: number; user_id: number | null; name: string } | null;
+  doctor_share_percent: number | null;
+  payment_gateway: string | null;
+  payment_reference: string | null;
+  paid_amount: number | null;
+  paid_reference: string | null;
+  paid_note: string | null;
+  paid_at: string | null;
+  waive_reason: string | null;
+  waived_at: string | null;
+  cancelled_by: string | null;
+  consent_ip?: string | null;
+  members_count: number | null;
+  members?: { id: number; patient_id: number | null; name: string; status: string; status_label?: string | null; expires_at: string | null; responded_at: string | null }[];
+}
+
+// ---- J: earnings, payouts, finance
+export interface HdEarning {
+  id: number;
+  kind: 'earning' | 'reversal' | string;
+  kind_label?: string | null;
+  status: 'pending' | 'approved' | 'paid' | string;
+  status_label?: string | null;
+  package_type: string | null;
+  package_type_label?: string | null;
+  gross: number;
+  share_percent: number | null;
+  doctor_amount: number;
+  platform_amount: number;
+  currency: string;
+  care_payout_id: number | null;
+  created_at: string | null;
+  approved_at: string | null;
+  care_subscription_id: number | null;
+  care_request_id: number | null;
+  care_specialty_id: number | null;
+  care_membership_id: number | null;
+  reverses_id: number | null;
+  doctor: { id: number; name: string } | null;
+  note: string | null;
+}
+export interface HdApproveResult { approved: number[]; skipped: { id: number; reason: string }[]; }
+export interface HdPayout {
+  id: number;
+  care_membership_id: number;
+  total: number;
+  currency: string;
+  earnings_count: number;
+  status: 'pending' | 'paid' | string;
+  status_label?: string | null;
+  reference: string | null;
+  paid_at: string | null;
+  created_at: string | null;
+  care_specialty_id: number | null;
+  doctor: { id: number; name: string } | null;
+  note: string | null;
+  earnings?: HdEarning[];
+}
+export interface HdMoneyBlock { count: number; gross: number; doctor_amount: number; platform_amount: number; }
+export interface HdFinanceSummary {
+  currency: string;
+  subscriptions: { by_status: Record<string, number>; by_payment_status: Record<string, number> };
+  collected: number;
+  refunded: number;
+  net: number;
+  earnings: Record<'pending' | 'approved' | 'paid', HdMoneyBlock>;
+  payouts: { pending: number; paid: number };
+}
+
+// ---- L: analytics
+export interface HdAnalyticsMeta { from: string; to: string; care_specialty_id: number | null; data_as_of: string; }
+export interface HdDoctorMetrics {
+  requests_received: number;
+  requests_accepted: number;
+  average_first_human_reply_minutes: number | null;
+  first_human_reply_measured: number;
+  average_plan_preparation_minutes: number | null;
+  plan_preparation_measured: number;
+  active_patients: number;
+  plans_published: number;
+  overdue_requests: number;
+  completed_follow_ups: number;
+  satisfaction: Record<string, HdAvg> | null;
+  continuation_rate_percent: number | null;
+}
+export interface HdDoctorAnalyticsRow {
+  membership_id: number;
+  doctor: { id?: number; name: string } | null;
+  specialty: HdNamed | string | null;
+  status: string;
+  awaiting_activation: boolean;
+  metrics: HdDoctorMetrics;
+}
+/** Chatbot and platform answers: `metrics` carries `definitions` and `waiting` beside the numbers. */
+export interface HdAnalyticsBlock extends HdAnalyticsMeta {
+  metrics: Record<string, unknown> & { definitions?: Record<string, string>; waiting?: Record<string, string> };
+}
+
 // ------------------------------------------------------------------ errors
 
 /** The `error_code` the server put on a refusal, if any. */
@@ -813,6 +1204,139 @@ export class HayaiDoctorsService {
   safetyEvents(query: Record<string, string | number | null | undefined>): Observable<PagedResult<HdSafetyEvent>> {
     return this.api.getPaged<HdSafetyEvent>(`${BASE}/coordination/safety-events`, query);
   }
+
+  // ---- 1C A: appointments (area hayai_doctors_coordination)
+  appointments(query: HdQuery): Observable<PagedResult<HdAppointment>> {
+    return this.api.getPaged<HdAppointment>(`${BASE}/coordination/appointments`, clean(query));
+  }
+  appointment(id: number): Observable<HdAppointment> { return this.api.get<HdAppointment>(`${BASE}/coordination/appointments/${id}`); }
+  cancelAppointment(id: number, reason: string): Observable<HdAppointment> {
+    return this.api.post<HdAppointment>(`${BASE}/coordination/appointments/${id}/cancel`, { reason });
+  }
+  rescheduleAppointment(id: number, startsAt: string, reason: string): Observable<HdAppointment> {
+    return this.api.post<HdAppointment>(`${BASE}/coordination/appointments/${id}/reschedule`, { starts_at: startsAt, reason });
+  }
+
+  // ---- 1C B: plan settings (no PATCH on this path)
+  planSettings(specialtyId: number): Observable<HdPlanSettings> { return this.api.get<HdPlanSettings>(`${BASE}/specialties/${specialtyId}/plan-settings`); }
+  updatePlanSettings(specialtyId: number, body: HdPlanSettingsBody): Observable<HdPlanSettings> {
+    return this.api.put<HdPlanSettings>(`${BASE}/specialties/${specialtyId}/plan-settings`, body);
+  }
+
+  // ---- 1C C: plan templates (area hayai_doctors_content)
+  planTemplates(query: HdQuery): Observable<PagedResult<HdPlanTemplate>> {
+    return this.api.getPaged<HdPlanTemplate>(`${BASE}/content/plan-templates`, clean(query));
+  }
+  planTemplate(id: number): Observable<HdPlanTemplate> { return this.api.get<HdPlanTemplate>(`${BASE}/content/plan-templates/${id}`); }
+  createPlanTemplate(body: HdPlanTemplateBody): Observable<HdPlanTemplate> { return this.api.post<HdPlanTemplate>(`${BASE}/content/plan-templates`, body); }
+  updatePlanTemplate(id: number, body: HdPlanTemplateBody): Observable<HdPlanTemplate> { return this.api.patch<HdPlanTemplate>(`${BASE}/content/plan-templates/${id}`, body); }
+  approvePlanTemplate(id: number): Observable<HdPlanTemplate> { return this.api.post<HdPlanTemplate>(`${BASE}/content/plan-templates/${id}/approve`); }
+  archivePlanTemplate(id: number): Observable<HdPlanTemplate> { return this.api.post<HdPlanTemplate>(`${BASE}/content/plan-templates/${id}/archive`); }
+
+  // ---- 1C D: care plans (metadata only)
+  plans(query: HdQuery): Observable<PagedResult<HdCarePlan>> { return this.api.getPaged<HdCarePlan>(`${BASE}/plans`, clean(query)); }
+  plan(id: number): Observable<HdCarePlan> { return this.api.get<HdCarePlan>(`${BASE}/plans/${id}`); }
+
+  // ---- 1C E: form templates (area hayai_doctors_content)
+  private fieldTypes$: Observable<HdFieldTypes> | null = null;
+  fieldTypes(): Observable<HdFieldTypes> {
+    if (!this.fieldTypes$) this.fieldTypes$ = this.api.get<HdFieldTypes>(`${BASE}/content/form-field-types`).pipe(shareReplay(1));
+    return this.fieldTypes$;
+  }
+  resetFieldTypes(): void { this.fieldTypes$ = null; }
+  formTemplates(query: HdQuery): Observable<PagedResult<HdFormTemplate>> {
+    return this.api.getPaged<HdFormTemplate>(`${BASE}/content/form-templates`, clean(query));
+  }
+  formTemplate(id: number): Observable<HdFormTemplate> { return this.api.get<HdFormTemplate>(`${BASE}/content/form-templates/${id}`); }
+  formVersions(id: number): Observable<HdFormTemplate[]> {
+    return this.api.get<unknown>(`${BASE}/content/form-templates/${id}/versions`).pipe(map(listOf<HdFormTemplate>));
+  }
+  createFormTemplate(body: HdFormTemplateBody): Observable<HdFormTemplate> { return this.api.post<HdFormTemplate>(`${BASE}/content/form-templates`, body); }
+  /**
+   * A draft changes in place (200); an approved version answers 201 with a
+   * new draft version, so the caller needs the status to know which happened.
+   */
+  updateFormTemplate(id: number, body: HdFormTemplateBody): Observable<{ status: number; data: HdFormTemplate; message: string }> {
+    return this.http.patch<{ data: HdFormTemplate; message?: string }>(`${this.api.baseUrl}${BASE}/content/form-templates/${id}`, body, { observe: 'response' })
+      .pipe(map(r => ({ status: r.status, data: r.body?.data as HdFormTemplate, message: r.body?.message ?? '' })));
+  }
+  approveFormTemplate(id: number): Observable<HdFormTemplate> { return this.api.post<HdFormTemplate>(`${BASE}/content/form-templates/${id}/approve`); }
+  archiveFormTemplate(id: number): Observable<HdFormTemplate> { return this.api.post<HdFormTemplate>(`${BASE}/content/form-templates/${id}/archive`); }
+
+  // ---- 1C F: ratings
+  ratingConfig(specialtyId: number): Observable<HdRatingConfig> { return this.api.get<HdRatingConfig>(`${BASE}/specialties/${specialtyId}/ratings`); }
+  updateRatingConfig(specialtyId: number, body: Partial<HdRatingConfigValues>): Observable<HdRatingConfig> {
+    return this.api.patch<HdRatingConfig>(`${BASE}/specialties/${specialtyId}/ratings`, body);
+  }
+  resetRatingConfig(specialtyId: number): Observable<HdRatingConfig> { return this.api.post<HdRatingConfig>(`${BASE}/specialties/${specialtyId}/ratings/reset`); }
+  ratings(query: HdQuery): Observable<PagedResult<HdRating>> { return this.api.getPaged<HdRating>(`${BASE}/ratings`, clean(query)); }
+  ratingSummary(query: HdQuery): Observable<HdRatingSummary> { return this.api.get<HdRatingSummary>(`${BASE}/ratings/summary`, clean(query)); }
+
+  // ---- 1C G: medical-update fields
+  medicalUpdates(specialtyId: number): Observable<HdMedicalUpdates> { return this.api.get<HdMedicalUpdates>(`${BASE}/specialties/${specialtyId}/medical-updates`); }
+  /** `null` goes back to the defaults. */
+  updateMedicalUpdates(specialtyId: number, fields: HdMedicalField[] | null): Observable<HdMedicalUpdates> {
+    return this.api.put<HdMedicalUpdates>(`${BASE}/specialties/${specialtyId}/medical-updates`, { fields });
+  }
+
+  // ---- 1C H: packages
+  packages(query: HdQuery): Observable<PagedResult<HdPackage>> { return this.api.getPaged<HdPackage>(`${BASE}/packages`, clean(query)); }
+  package(id: number): Observable<HdPackage> { return this.api.get<HdPackage>(`${BASE}/packages/${id}`); }
+  createPackage(specialtyId: number, body: HdPackageBody): Observable<HdPackage> { return this.api.post<HdPackage>(`${BASE}/specialties/${specialtyId}/packages`, body); }
+  updatePackage(id: number, body: HdPackageBody): Observable<HdPackage> { return this.api.patch<HdPackage>(`${BASE}/packages/${id}`, body); }
+  setPackageOnSale(id: number, on: boolean): Observable<HdPackage> { return this.api.post<HdPackage>(`${BASE}/packages/${id}/${on ? 'activate' : 'deactivate'}`); }
+  deletePackage(id: number): Observable<unknown> { return this.api.delete(`${BASE}/packages/${id}`); }
+  approvePackage(id: number, body: { doctor_share_percent?: number | null; note?: string | null }): Observable<HdPackage> {
+    return this.api.post<HdPackage>(`${BASE}/packages/${id}/approve`, body);
+  }
+  rejectPackage(id: number, reason: string): Observable<HdPackage> { return this.api.post<HdPackage>(`${BASE}/packages/${id}/reject`, { reason }); }
+
+  // ---- 1C I: subscriptions
+  subscriptions(query: HdQuery): Observable<PagedResult<HdSubscription>> { return this.api.getPaged<HdSubscription>(`${BASE}/subscriptions`, clean(query)); }
+  subscription(id: number): Observable<HdSubscription> { return this.api.get<HdSubscription>(`${BASE}/subscriptions/${id}`); }
+  markSubscriptionPaid(id: number, body: { reference: string; amount?: number | null; note?: string | null }): Observable<HdSubscription> {
+    return this.api.post<HdSubscription>(`${BASE}/subscriptions/${id}/mark-paid`, body);
+  }
+  waiveSubscription(id: number, reason: string): Observable<HdSubscription> { return this.api.post<HdSubscription>(`${BASE}/subscriptions/${id}/waive`, { reason }); }
+  cancelSubscription(id: number, reason: string): Observable<HdSubscription> { return this.api.post<HdSubscription>(`${BASE}/subscriptions/${id}/cancel`, { reason }); }
+
+  // ---- 1C J: earnings, payouts, finance
+  earnings(query: HdQuery): Observable<PagedResult<HdEarning>> { return this.api.getPaged<HdEarning>(`${BASE}/earnings`, clean(query)); }
+  approveEarnings(ids: number[]): Observable<HdApproveResult> { return this.api.post<HdApproveResult>(`${BASE}/earnings/approve`, { ids }); }
+  payouts(query: HdQuery): Observable<PagedResult<HdPayout>> { return this.api.getPaged<HdPayout>(`${BASE}/payouts`, clean(query)); }
+  payout(id: number): Observable<HdPayout> { return this.api.get<HdPayout>(`${BASE}/payouts/${id}`); }
+  createPayout(body: { care_membership_id: number; earning_ids: number[]; note?: string | null }): Observable<HdPayout> {
+    return this.api.post<HdPayout>(`${BASE}/payouts`, body);
+  }
+  markPayoutPaid(id: number, body: { reference: string; paid_at?: string | null }): Observable<HdPayout> {
+    return this.api.post<HdPayout>(`${BASE}/payouts/${id}/mark-paid`, body);
+  }
+  financeSummary(query: HdQuery): Observable<HdFinanceSummary> { return this.api.get<HdFinanceSummary>(`${BASE}/finance/summary`, clean(query)); }
+
+  // ---- 1C K: activation
+  activateMembership(id: number, reason: string | null): Observable<HdMembership> {
+    return this.api.post<HdMembership>(`${BASE}/memberships/${id}/activate`, reason ? { reason } : {});
+  }
+  deactivateMembership(id: number, reason: string | null): Observable<HdMembership> {
+    return this.api.post<HdMembership>(`${BASE}/memberships/${id}/deactivate`, reason ? { reason } : {});
+  }
+
+  // ---- 1C L: analytics
+  analyticsDoctors(query: HdQuery): Observable<PagedResult<HdDoctorAnalyticsRow>> {
+    return this.api.getPaged<HdDoctorAnalyticsRow>(`${BASE}/analytics/doctors`, clean(query));
+  }
+  analyticsChatbot(query: HdQuery): Observable<HdAnalyticsBlock> { return this.api.get<HdAnalyticsBlock>(`${BASE}/analytics/chatbot`, clean(query)); }
+  analyticsPlatform(query: HdQuery): Observable<HdAnalyticsBlock> { return this.api.get<HdAnalyticsBlock>(`${BASE}/analytics/platform`, clean(query)); }
+}
+
+/** Drops empty filters; booleans go as 1 / 0, the way the API reads them. */
+function clean(q: HdQuery): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(q)) {
+    if (v === null || v === undefined || v === '') continue;
+    out[k] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
+  }
+  return out;
 }
 
 /** A list the contract leaves unshaped: a bare array, or under `messages` / `items` / `data`. */

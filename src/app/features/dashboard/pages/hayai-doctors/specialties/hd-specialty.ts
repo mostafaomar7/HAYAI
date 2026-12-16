@@ -19,8 +19,12 @@ import { debounce } from '../../../../../shared/utils/debounce.util';
 import { HdPage, SNAKE_KEY, intOrNull, textOrNull } from '../hd-shared';
 import { HdAssistantPanel } from './hd-assistant';
 import { HdPolicyPanel } from './hd-policy';
+import { HdPlanSettingsPanel } from './hd-plan-settings';
+import { HdRatingSettingsPanel } from './hd-rating-settings';
+import { HdMedicalUpdatesPanel } from './hd-medical-updates';
+import { HdPackagesPage } from '../packages/hd-packages';
 
-type Tab = 'general' | 'eligibility' | 'capabilities' | 'placements' | 'assistant' | 'timeline' | 'teams' | 'invitations';
+type Tab = 'general' | 'eligibility' | 'capabilities' | 'placements' | 'assistant' | 'timeline' | 'plans' | 'ratings' | 'medical_updates' | 'packages' | 'teams' | 'invitations';
 
 /** The four capabilities that change what the apps can do from phase 1B (help text on the switch). */
 const CAP_HELP = ['realtime_chat', 'smart_chatbot', 'scheduled_messages', 'follow_up_management'];
@@ -59,7 +63,7 @@ interface DoctorPick { id: number; user_id: number | null; name: string; special
 @Component({
   selector: 'app-hd-specialty',
   standalone: true,
-  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdAssistantPanel, HdPolicyPanel],
+  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdAssistantPanel, HdPolicyPanel, HdPlanSettingsPanel, HdRatingSettingsPanel, HdMedicalUpdatesPanel, HdPackagesPage],
   templateUrl: './hd-specialty.html',
   styleUrls: ['../../website/shared/website.shared.css', '../hd.css']
 })
@@ -70,7 +74,7 @@ export class HdSpecialtyPage extends HdPage {
   readonly switches = HD_SWITCHES;
   readonly textFields = TEXT_FIELDS;
   readonly capHelp = CAP_HELP;
-  readonly tabs: Tab[] = ['general', 'eligibility', 'capabilities', 'placements', 'assistant', 'timeline', 'teams', 'invitations'];
+  readonly tabs: Tab[] = ['general', 'eligibility', 'capabilities', 'placements', 'assistant', 'timeline', 'plans', 'ratings', 'medical_updates', 'packages', 'teams', 'invitations'];
 
   /** The `smart_chatbot` capability as saved: off means no assistant whatever part A says. */
   readonly chatbotOn = computed(() => (this.sp()?.capabilities ?? []).find(c => c.key === 'smart_chatbot')?.enabled !== false);

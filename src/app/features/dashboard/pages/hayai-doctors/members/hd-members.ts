@@ -7,7 +7,7 @@ import { PaginationComponent } from '../../../../../shared/ui/pagination.compone
 import { debounce } from '../../../../../shared/utils/debounce.util';
 import { HdPage } from '../hd-shared';
 
-const FILTERS = ['care_specialty_id', 'care_team_id', 'status', 'role', 'availability_status', 'q'] as const;
+const FILTERS = ['care_specialty_id', 'care_team_id', 'status', 'role', 'availability_status', 'q', 'awaiting_activation'] as const;
 type Filter = typeof FILTERS[number];
 
 /** Every member across specialties, with the filters the contract offers. */
@@ -32,7 +32,7 @@ export class HdMembersPage extends HdPage {
   page = signal(1);
   specialties = signal<HdSpecialty[]>([]);
   teams = signal<HdTeam[]>([]);
-  f = signal<Record<Filter, string>>({ care_specialty_id: '', care_team_id: '', status: '', role: '', availability_status: '', q: '' });
+  f = signal<Record<Filter, string>>({ care_specialty_id: '', care_team_id: '', status: '', role: '', availability_status: '', q: '', awaiting_activation: '' });
 
   onSearch = debounce((v: string) => this.setFilter('q', v.trim()));
 

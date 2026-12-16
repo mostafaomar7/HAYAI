@@ -1,0 +1,308 @@
+<ng-template #body>
+  @if (!embedded()) {
+    <div class="tabs">
+      @for (t of tabs; track t) {
+        <button type="button" class="tab" [attr.data-tab]="t" [class.active]="tab() === t" (click)="setTab(t)">{{ 'hd.pk.tab.' + t | t }}</button>
+      }
+    </div>
+  }
+  @if (tab() === 'catalogue') {
+    <div class="notice info" style="margin:12px 20px 0">{{ 'hd.pk.limits_note' | t }} {{ 'hd.pk.share_note' | t }}</div>
+  } @else {
+    <div class="notice info" style="margin:12px 20px 0">{{ 'hd.pk.custom_note' | t }}</div>
+  }
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ 'hd.pk.package' | t }}</th>
+          @if (!embedded()) { <th>{{ 'hd.sp.specialty' | t }}</th> }
+          <th>{{ 'hd.pk.price' | t }}</th>
+          <th>{{ 'hd.pk.limits' | t }}</th>
+          <th>{{ 'hd.pk.share' | t }}</th>
+          @if (tab() === 'catalogue') { <th>{{ 'hd.pk.on_sale' | t }}</th> } @else { <th>{{ 'common.status' | t }}</th><th>{{ 'hd.pk.proposal' | t }}</th> }
+          <th>{{ 'common.actions' | t }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="8" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+        } @else if (failed()) {
+          <tr><td colspan="8" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+        } @else {
+          @for (p of items(); track p.id) {
+            <tr [attr.data-pkg]="p.id">
+              <td class="name-cell">{{ pick(p) }}<span class="sub">{{ typeName(p) }}</span></td>
+              @if (!embedded()) { <td>{{ p.specialty ? (pick(p.specialty) || specName(p.care_specialty_id)) : specName(p.care_specialty_id) }}</td> }
+              <td class="num">{{ p.type === 'free_initial' ? ('hd.pk.free' | t) : money(p.price, p.currency) }}</td>
+              <td class="text-cell">{{ limits(p) }}</td>
+              <td class="num">
+                @if (p.resolved_share_percent !== null) { {{ pct(p.resolved_share_percent) }} }
+                @else if (isPaid(p)) { <span class="pill pill-urgent" data-warn="no-share">{{ 'hd.pk.no_share' | t }}</span> }
+                @else { — }
+              </td>
+              @if (tab() === 'catalogue') {
+                <td>
+                  <label class="switch" [class.readonly]="!canManage()">
+                    <input type="checkbox" data-f="on_sale" [checked]="p.is_active" [disabled]="!canManage() || busyId() === p.id" (change)="toggleSale(p, $any($event.target))" />
+                    <span>{{ (p.is_active ? 'hd.pk.on' : 'hd.pk.off') | t }}</span>
+                  </label>
+                </td>
+              } @else {
+                <td><span class="pill" [ngClass]="'pill-' + p.status">{{ statusName(p) }}</span></td>
+                <td class="text-cell">
+                  {{ p.proposal_note || '—' }}
+                  <span class="sub">{{ 'hd.pk.by_member' | t : { id: p.care_membership_id ?? '—' } }} · {{ 'hd.pk.for_request' | t : { id: p.care_request_id ?? '—' } }}</span>
+                  @if (p.decision_note) { <span class="sub">{{ 'hd.pk.decision' | t }}: {{ p.decision_note }}</span> }
+                </td>
+              }
+              <td>
+                <div class="row-actions">
+                  @if (p.type === 'custom' && p.status === 'proposed' && canManage()) {
+                    <button class="btn-success btn-sm" data-act="approve-pkg" (click)="openApprove(p)">{{ 'common.approve' | t }}</button>
+                    <button class="link-btn danger" data-act="reject-pkg" (click)="reject(p)">{{ 'common.reject' | t }}</button>
+                  }
+                  <button class="link-btn" data-act="edit" (click)="open(p)">{{ (canManage() && p.type !== 'custom' ? 'common.edit' : 'common.view') | t }}</button>
+                  @if (canManage() && p.type !== 'custom') { <button class="link-btn danger" data-act="delete" (click)="remove(p)">{{ 'common.delete' | t }}</button> }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="8" class="table-hint">{{ (tab() === 'catalogue' ? 'hd.pk.empty' : 'hd.pk.empty_custom') | t }}</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+</ng-template>
+
+@if (embedded()) {
+  <div class="section" style="padding-bottom:0">
+    <div class="section-head">
+      <div>
+        <h3>{{ 'hd.sp.tab.packages' | t }}</h3>
+        <span class="hint">{{ 'hd.pk.subtitle' | t }}</span>
+      </div>
+      @if (canManage()) { <button class="btn-primary btn-sm" data-act="new-package" (click)="open('new')">{{ 'hd.pk.add' | t }}</button> }
+    </div>
+  </div>
+  <ng-container *ngTemplateOutlet="body" />
+} @else {
+  <div class="page-container">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2>{{ 'hd.pk.title' | t }}</h2>
+          <p class="sub">{{ 'hd.pk.subtitle' | t }}</p>
+        </div>
+        <div class="actions-area filters">
+          @if (specs().length) {
+            <label class="field">
+              <span>{{ 'hd.sp.specialty' | t }}</span>
+              <select data-filter="specialty" (change)="setFilter('fSpecialty', $any($event.target).value)">
+                <option value="">{{ 'common.all' | t }}</option>
+                @for (sp of specs(); track sp.id) { <option [value]="sp.id" [selected]="fSpecialty() === '' + sp.id">{{ pick(sp) }}</option> }
+              </select>
+            </label>
+          }
+          @if (tab() === 'catalogue') {
+            <label class="field">
+              <span>{{ 'common.type' | t }}</span>
+              <select data-filter="type" (change)="setFilter('fType', $any($event.target).value)">
+                <option value="">{{ 'common.all' | t }}</option>
+                @for (ty of types; track ty) { <option [value]="ty" [selected]="fType() === ty">{{ 'hd.pk.type.' + ty | t }}</option> }
+              </select>
+            </label>
+            <label class="field">
+              <span>{{ 'hd.pk.on_sale' | t }}</span>
+              <select data-filter="active" (change)="setFilter('fActive', $any($event.target).value)">
+                <option value="">{{ 'common.all' | t }}</option>
+                <option value="1" [selected]="fActive() === '1'">{{ 'hd.pk.on' | t }}</option>
+                <option value="0" [selected]="fActive() === '0'">{{ 'hd.pk.off' | t }}</option>
+              </select>
+            </label>
+            @if (canManage()) { <button class="btn-primary" data-act="new-package" (click)="open('new')">{{ 'hd.pk.add' | t }}</button> }
+          }
+        </div>
+      </div>
+      <ng-container *ngTemplateOutlet="body" />
+    </div>
+  </div>
+}
+
+@if (form(); as f) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal wide" style="max-width:900px" (click)="$event.stopPropagation()" data-modal="package">
+      <div class="modal-head">
+        <h3>{{ (editing() === 'new' ? 'hd.pk.add' : (readOnly() ? 'hd.pk.package' : 'hd.pk.edit')) | t }}</h3>
+        <button class="modal-close" (click)="close()">×</button>
+      </div>
+      <div class="modal-body">
+        @if (shareError()) {
+          <div class="notice error" data-error="share">{{ 'hd.code.DOCTOR_SHARE_REQUIRED' | t }}
+            @if (specialtyId() || newSpecialty() || (editing() !== 'new')) {
+              <a class="link-btn" [routerLink]="['/dashboard/hayai-doctors/specialties', specialtyId() || (editing() === 'new' ? newSpecialty() : $any(editing()).care_specialty_id)]" (click)="close()">{{ 'hd.pk.specialty_share_link' | t }}</a>
+            }
+          </div>
+        }
+        @if (editing() !== 'new' && $any(editing()).type === 'custom') { <div class="notice info">{{ 'hd.code.PACKAGE_NOT_EDITABLE' | t }}</div> }
+        <fieldset [disabled]="readOnly()" style="border:0;padding:0;margin:0">
+          <div class="three-col">
+            <div class="form-group">
+              <label>{{ 'common.type' | t }} <span class="req">*</span></label>
+              @if (editing() === 'new') {
+                <select data-f="type" (change)="set('type', $any($event.target).value)">
+                  @for (ty of types; track ty) { <option [value]="ty" [selected]="f.type === ty">{{ 'hd.pk.type.' + ty | t }}</option> }
+                </select>
+              } @else {
+                <input type="text" disabled [value]="typeName({ type: f.type })" />
+              }
+            </div>
+            @if (editing() === 'new' && !specialtyId()) {
+              <div class="form-group">
+                <label>{{ 'hd.sp.specialty' | t }} <span class="req">*</span></label>
+                @if (specs().length) {
+                  <select data-f="care_specialty_id" (change)="newSpecialty.set($any($event.target).value)">
+                    <option value="">—</option>
+                    @for (sp of specs(); track sp.id) { <option [value]="sp.id" [selected]="newSpecialty() === '' + sp.id">{{ pick(sp) }}</option> }
+                  </select>
+                } @else {
+                  <input type="number" min="1" dir="ltr" data-f="care_specialty_id" [value]="newSpecialty()" (input)="newSpecialty.set($any($event.target).value)" />
+                }
+                @if (err('care_specialty_id'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            }
+            <div class="form-group">
+              <label>{{ 'hd.pk.price' | t }} (EGP) @if (f.type !== 'free_initial') { <span class="req">*</span> }</label>
+              @if (f.type === 'free_initial') { <input type="text" disabled [value]="'hd.pk.free' | t" /> }
+              @else { <input type="number" min="0" max="1000000" step="0.01" dir="ltr" data-f="price" [value]="f.price" (input)="set('price', $any($event.target).value)" /> }
+              @if (err('price'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+          <div class="two-col">
+            <div class="form-group">
+              <label>{{ 'hd.pk.name_en' | t }} <span class="req">*</span></label>
+              <input type="text" dir="ltr" maxlength="120" data-f="name_en" [value]="f.name_en" (input)="set('name_en', $any($event.target).value)" />
+              @if (err('name_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pk.name_ar' | t }} <span class="req">*</span></label>
+              <input type="text" dir="rtl" maxlength="120" data-f="name_ar" [value]="f.name_ar" (input)="set('name_ar', $any($event.target).value)" />
+              @if (err('name_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pk.desc_en' | t }}</label>
+              <textarea rows="2" dir="ltr" maxlength="2000" data-f="description_en" [value]="f.description_en" (input)="set('description_en', $any($event.target).value)"></textarea>
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pk.desc_ar' | t }}</label>
+              <textarea rows="2" dir="rtl" maxlength="2000" data-f="description_ar" [value]="f.description_ar" (input)="set('description_ar', $any($event.target).value)"></textarea>
+            </div>
+          </div>
+
+          <h4 class="sub-h">{{ 'hd.pk.limits' | t }} <span class="hint">· {{ 'hd.pk.empty_unlimited' | t }}</span></h4>
+          <div class="three-col">
+            <div class="form-group">
+              <label>{{ 'hd.pk.consultations' | t }}</label>
+              <input type="number" min="0" max="1000" dir="ltr" data-f="consultations" [placeholder]="'hd.pk.unlimited' | t" [value]="f.consultations" (input)="set('consultations', $any($event.target).value)" />
+              @if (err('consultations'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pk.plan_reviews' | t }}</label>
+              <input type="number" min="0" max="1000" dir="ltr" data-f="plan_reviews" [placeholder]="'hd.pk.unlimited' | t" [value]="f.plan_reviews" (input)="set('plan_reviews', $any($event.target).value)" />
+              @if (err('plan_reviews'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pk.messages' | t }}</label>
+              <input type="number" min="0" max="100000" dir="ltr" data-f="messages" [placeholder]="'hd.pk.unlimited' | t" [value]="f.messages" (input)="set('messages', $any($event.target).value)" />
+              @if (err('messages'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pk.duration' | t }}</label>
+              <input type="number" min="1" max="730" dir="ltr" data-f="duration_days" [placeholder]="'hd.pk.no_end' | t" [value]="f.duration_days" (input)="set('duration_days', $any($event.target).value)" />
+              @if (err('duration_days'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pk.response' | t }}</label>
+              <input type="number" min="5" max="10080" dir="ltr" data-f="response_minutes" [value]="f.response_minutes" (input)="set('response_minutes', $any($event.target).value)" />
+              @if (err('response_minutes'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.pol.minutes' | t }} · {{ mins(+f.response_minutes || null) }}</span> }
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pk.consultation_types' | t }}</label>
+              <div class="chips">
+                <label class="checkbox" style="margin:0 12px 0 0"><input type="checkbox" data-ct="online" [checked]="f.consultation_types.includes('online')" (change)="toggleCt('online', $any($event.target).checked)" /> {{ 'hd.ap.ct.online' | t }}</label>
+                <label class="checkbox" style="margin:0"><input type="checkbox" data-ct="clinic" [checked]="f.consultation_types.includes('clinic')" (change)="toggleCt('clinic', $any($event.target).checked)" /> {{ 'hd.ap.ct.clinic' | t }}</label>
+              </div>
+              <span class="hint">{{ 'hd.pk.ct_hint' | t }}</span>
+            </div>
+          </div>
+
+          <h4 class="sub-h">{{ 'hd.pk.money' | t }}</h4>
+          <div class="three-col">
+            <div class="form-group">
+              <label>{{ 'hd.pk.share' | t }} (%)</label>
+              <input type="number" min="0" max="100" step="0.01" dir="ltr" data-f="doctor_share_percent" [placeholder]="'hd.pk.share_ph' | t" [value]="f.doctor_share_percent" (input)="set('doctor_share_percent', $any($event.target).value)" />
+              @if (err('doctor_share_percent'); as e) { <span class="field-error">{{ e | t }}</span> }
+              <span class="hint" data-share-shown>{{ 'hd.pk.share_applies' | t : { v: shownShare() } }}</span>
+            </div>
+            @if (f.type === 'family') {
+              <div class="form-group">
+                <label>{{ 'hd.pk.max_members' | t }} <span class="req">*</span></label>
+                <input type="number" min="2" max="20" dir="ltr" data-f="max_members" [value]="f.max_members" (input)="set('max_members', $any($event.target).value)" />
+                @if (err('max_members'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            }
+            @if (f.type === 'free_initial') {
+              <div class="form-group">
+                <label>{{ 'hd.pk.repeat_after' | t }}</label>
+                <input type="number" min="1" max="3650" dir="ltr" data-f="repeat_after_days" [placeholder]="'hd.pk.once' | t" [value]="f.repeat_after_days" (input)="set('repeat_after_days', $any($event.target).value)" />
+                @if (err('repeat_after_days'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.pk.repeat_hint' | t }}</span> }
+              </div>
+            }
+            <div class="form-group">
+              <label>{{ 'hd.sp.f.sort_order' | t }}</label>
+              <input type="number" min="0" max="10000" dir="ltr" data-f="sort_order" [value]="f.sort_order" (input)="set('sort_order', $any($event.target).value)" />
+              @if (err('sort_order'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          </div>
+          @if (editing() === 'new') {
+            <label class="switch" style="margin-top:8px"><input type="checkbox" data-f="is_active" [checked]="f.is_active" (change)="setActive($any($event.target).checked)" /> {{ 'hd.pk.start_on_sale' | t }}</label>
+          }
+        </fieldset>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="close()">{{ (readOnly() ? 'common.close' : 'common.cancel') | t }}</button>
+        @if (!readOnly()) { <button class="btn-primary" data-act="save-package" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button> }
+      </div>
+    </div>
+  </div>
+}
+
+@if (approving(); as p) {
+  <div class="modal-backdrop" (click)="approving.set(null)">
+    <div class="modal" (click)="$event.stopPropagation()" data-modal="approve-package">
+      <div class="modal-head">
+        <h3>{{ 'hd.pk.approve_title' | t }}</h3>
+        <button class="modal-close" (click)="approving.set(null)">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint">{{ 'hd.pk.approve_text' | t : { name: pick(p), price: money(p.price, p.currency) } }}</p>
+        <div class="form-group">
+          <label>{{ 'hd.pk.share' | t }} (%)</label>
+          <input type="number" min="0" max="100" step="0.01" dir="ltr" data-f="approve_share" [placeholder]="'hd.pk.share_ph' | t" [value]="aShare()" (input)="aShare.set($any($event.target).value)" />
+          <span class="hint">{{ 'hd.pk.share_applies' | t : { v: aShare() ? pct(+aShare()) : (specialtyShare(p.care_specialty_id) !== null ? pct(specialtyShare(p.care_specialty_id)) : '—') } }}</span>
+        </div>
+        <div class="form-group">
+          <label>{{ 'hd.pk.note' | t }}</label>
+          <textarea rows="2" maxlength="1000" data-f="approve_note" [value]="aNote()" (input)="aNote.set($any($event.target).value)"></textarea>
+        </div>
+        @if (aError(); as e) { <div class="notice error" data-error>{{ e | t }}</div> }
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="approving.set(null)">{{ 'common.cancel' | t }}</button>
+        <button class="btn-success" data-act="confirm-approve" [disabled]="saving()" (click)="submitApprove()">{{ 'common.approve' | t }}</button>
+      </div>
+    </div>
+  </div>
+}

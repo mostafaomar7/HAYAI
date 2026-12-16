@@ -147,7 +147,7 @@ export class NavbarComponent {
 
   /** Null for a notification with nowhere to go — the row stays unclickable. */
   targetFor(notif: SystemNotification): string | null {
-    return notificationTarget(notif.link, notif.data?.dashboard_path);
+    return notificationTarget(notif.link, notif.data?.dashboard_path, notif.data, notif.type);
   }
 
   markRead(notif: SystemNotification) {

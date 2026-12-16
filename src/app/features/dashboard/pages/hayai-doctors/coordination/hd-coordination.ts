@@ -6,11 +6,12 @@ import { AdminArea } from '../../../../../core/services/admin-access.service';
 import { HdCoordinationRequest, HdLookup, HdMembership, HdSpecialty, hdErrorCode, hdFieldErrors } from '../../../../../core/services/hayai-doctors.service';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
 import { HdPage, textOrNull } from '../hd-shared';
+import { HdAppointmentsPanel } from './hd-appointments';
 import { HdEscalationsPanel, HdSafetyEventsPanel } from './hd-escalations';
 
-type Tab = 'open' | 'unassigned' | 'waiting' | 'closed' | 'all' | 'late' | 'urgent';
+type Tab = 'open' | 'unassigned' | 'waiting' | 'closed' | 'all' | 'appointments' | 'late' | 'urgent';
 /** Tabs that are their own lists (phase 1B), not filters of the request queue. */
-const PANEL_TABS: Tab[] = ['late', 'urgent'];
+const PANEL_TABS: Tab[] = ['appointments', 'late', 'urgent'];
 
 /**
  * The request queue across teams. Rows are metadata only — who, which
@@ -20,7 +21,7 @@ const PANEL_TABS: Tab[] = ['late', 'urgent'];
 @Component({
   selector: 'app-hd-coordination',
   standalone: true,
-  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdEscalationsPanel, HdSafetyEventsPanel],
+  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdAppointmentsPanel, HdEscalationsPanel, HdSafetyEventsPanel],
   templateUrl: './hd-coordination.html',
   styleUrls: ['../../website/shared/website.shared.css', '../hd.css']
 })
@@ -29,7 +30,7 @@ export class HdCoordinationPage extends HdPage {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
-  readonly tabs: Tab[] = ['open', 'unassigned', 'waiting', 'closed', 'all', 'late', 'urgent'];
+  readonly tabs: Tab[] = ['open', 'unassigned', 'waiting', 'closed', 'all', 'appointments', 'late', 'urgent'];
   readonly isPanel = computed(() => PANEL_TABS.includes(this.tab()));
   /** "Waiting" has no server filter: a bigger page of open requests, narrowed here. */
   readonly perPage = 20;

@@ -14,6 +14,7 @@ import {
   inputToCairo
 } from '../../../../../core/services/hayai-doctors.service';
 import { Observable } from 'rxjs';
+import { SettingsService } from '../../../../../core/services/settings.service';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
 import { HdPage, intOrNull, textOrNull } from '../hd-shared';
 
@@ -87,9 +88,21 @@ export class HdMemberPage extends HdPage {
   auditLoading = signal(false);
   readonly auditPerPage = 20;
 
+  /** `hayai_doctors.activation_step_required`: null when the settings can't be read (then assume on). */
+  activationOn = signal<boolean | null>(null);
+
   constructor() {
     super();
     this.load();
+    if (this.access.can('platform_settings')) {
+      inject(SettingsService).list().subscribe({
+        next: rows => {
+          const row = (rows ?? []).find(r => r.key === 'hayai_doctors.activation_step_required');
+          if (row) this.activationOn.set(row.value === true || row.value === 1 || row.value === '1' || row.value === 'true');
+        },
+        error: () => {}
+      });
+    }
   }
 
   load(): void {
@@ -142,6 +155,22 @@ export class HdMemberPage extends HdPage {
     this.run(this.svc.suspend(this.id, reason.trim()), 'hd.mem.done.suspended');
   }
 
+  /**
+   * Part K: a newly approved doctor stays hidden from patients until
+   * activated. Not the same as reactivate, which lifts a suspension.
+   */
+  async activate(): Promise<void> {
+    const reason = await this.askReason({ title: 'hd.mem.activate_title', text: 'hd.mem.activate_text', confirmText: 'hd.mem.activate', optional: true, params: { name: this.m()!.doctor.name } });
+    if (reason === null) return;
+    this.run(this.svc.activateMembership(this.id, reason || null), 'hd.mem.done.activated');
+  }
+
+  async deactivate(): Promise<void> {
+    const reason = await this.askReason({ title: 'hd.mem.deactivate_title', text: 'hd.mem.deactivate_text', confirmText: 'hd.mem.deactivate', danger: true, optional: true, params: { name: this.m()!.doctor.name } });
+    if (reason === null) return;
+    this.run(this.svc.deactivateMembership(this.id, reason || null), 'hd.mem.done.deactivated');
+  }
+
   async reactivate(): Promise<void> {
     const ok = await this.dialog.confirm({ title: 'hd.mem.reactivate_title', text: 'hd.mem.reactivate_text', params: { name: this.m()!.doctor.name } });
     if (!ok) return;
@@ -182,7 +211,18 @@ export class HdMemberPage extends HdPage {
   }
 
   private onError(e: unknown): void {
-    if (hdErrorCode(e) === 'MEMBERSHIP_STATE') {
+    const code = hdErrorCode(e);
+    if (code === 'SHIFTS_REQUIRED') {
+      this.dialog.confirm({ title: 'hd.err.title', text: 'hd.code.SHIFTS_REQUIRED', confirmText: 'hd.mem.open_shifts', icon: 'error' })
+        .then(go => { if (go) this.setTab('shifts'); });
+      return;
+    }
+    if (code === 'ALREADY_ACTIVATED' || code === 'NOT_ACTIVATED') {
+      this.dialog.error('hd.err.title', 'hd.code.' + code);
+      this.load();
+      return;
+    }
+    if (code === 'MEMBERSHIP_STATE') {
       this.dialog.error('hd.err.title', 'hd.code.MEMBERSHIP_STATE');
       this.load();
       return;

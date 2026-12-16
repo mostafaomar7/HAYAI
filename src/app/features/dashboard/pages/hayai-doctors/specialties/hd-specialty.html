@@ -283,6 +283,20 @@
         <app-hd-policy [specialtyId]="s.id" />
       }
 
+      <!-- ========================================================= 1C panels -->
+      @if (tab() === 'plans') {
+        <app-hd-plan-settings [specialtyId]="s.id" />
+      }
+      @if (tab() === 'ratings') {
+        <app-hd-rating-settings [specialtyId]="s.id" />
+      }
+      @if (tab() === 'medical_updates') {
+        <app-hd-medical-updates [specialtyId]="s.id" />
+      }
+      @if (tab() === 'packages') {
+        <app-hd-packages [specialtyId]="s.id" />
+      }
+
       <!-- ============================================================= teams -->
       @if (tab() === 'teams') {
         <div class="section">

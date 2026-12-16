@@ -1,0 +1,302 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.pt.title' | t }}</h2>
+        <p class="sub">{{ 'hd.pt.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area filters">
+        @if (specs().length) {
+          <label class="field">
+            <span>{{ 'hd.sp.specialty' | t }}</span>
+            <select data-filter="specialty" (change)="setFilter('fSpecialty', $any($event.target).value)">
+              <option value="">{{ 'common.all' | t }}</option>
+              @for (sp of specs(); track sp.id) { <option [value]="sp.id" [selected]="fSpecialty() === '' + sp.id">{{ pick(sp) }}</option> }
+            </select>
+          </label>
+        }
+        <label class="field">
+          <span>{{ 'hd.pt.category' | t }}</span>
+          <select data-filter="category" (change)="setFilter('fCategory', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (c of categories; track c) { <option [value]="c" [selected]="fCategory() === c">{{ catName(c) }}</option> }
+          </select>
+        </label>
+        @if (canManage()) { <button class="btn-primary" data-act="new-plan-template" (click)="open('new')">{{ 'hd.pt.add' | t }}</button> }
+      </div>
+    </div>
+    <div class="tabs">
+      @for (t of tabs; track t) {
+        <button type="button" class="tab" [attr.data-tab]="t" [class.active]="tab() === t" (click)="setTab(t)">{{ 'hd.pw.tab.' + t | t }}</button>
+      }
+    </div>
+    <div class="notice info" style="margin:12px 20px 0">{{ 'hd.pt.note' | t }}</div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'hd.pt.template' | t }}</th>
+            <th>{{ 'hd.pt.category' | t }}</th>
+            <th>{{ 'hd.sp.specialty' | t }}</th>
+            <th>{{ 'hd.pt.duration' | t }}</th>
+            <th>{{ 'common.status' | t }}</th>
+            <th>{{ 'hd.pt.used' | t }}</th>
+            <th>{{ 'common.updated_at' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="8" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="8" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else {
+            @for (t of items(); track t.id) {
+              <tr [attr.data-ptpl]="t.id">
+                <td class="name-cell">{{ t.title }}<span class="sub">{{ t.source || '—' }}@if (t.language) { · {{ t.language === 'ar' ? 'العربية' : 'English' }} }</span></td>
+                <td>{{ catName(t.category, t.category_label) }}</td>
+                <td>{{ specName(t.care_specialty_id) }}</td>
+                <td class="num">{{ t.duration_days ? ('hd.pk.n_days' | t : { n: t.duration_days }) : '—' }}</td>
+                <td><span class="pill" [ngClass]="'pill-' + t.approval_status">{{ 'hd.pw.st.' + t.approval_status | t }}</span></td>
+                <td class="num">{{ num(t.usage_count) }}</td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(t.updated_at) }}</bdi></td>
+                <td>
+                  <div class="row-actions">
+                    <button class="link-btn" data-act="edit" (click)="open(t)">{{ (canManage() && t.approval_status !== 'archived' ? 'common.edit' : 'common.view') | t }}</button>
+                    @if (canManage() && t.approval_status === 'draft') { <button class="link-btn" data-act="approve" (click)="approve(t)">{{ 'common.approve' | t }}</button> }
+                    @if (canManage() && t.approval_status !== 'archived') { <button class="link-btn danger" data-act="archive" (click)="archive(t)">{{ 'hd.pw.archive' | t }}</button> }
+                  </div>
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="8" class="table-hint">{{ 'hd.pt.empty' | t }}</td></tr> }
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+  </div>
+</div>
+
+@if (editing(); as ed) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal wide" style="max-width:980px" (click)="$event.stopPropagation()" data-modal="plan-template">
+      <div class="modal-head">
+        <h3>{{ (ed === 'new' ? 'hd.pt.add' : (readOnly() ? 'hd.pt.template' : 'hd.pt.edit')) | t }}
+          @if (ed !== 'new') { <span class="pill" [ngClass]="'pill-' + ed.approval_status">{{ 'hd.pw.st.' + ed.approval_status | t }}</span> }
+        </h3>
+        <button class="modal-close" (click)="close()">×</button>
+      </div>
+      <div class="modal-body">
+        @if (editLoading() || !form()) {
+          <p class="table-hint">{{ 'common.loading' | t }}</p>
+        } @else {
+          @let f = form()!;
+          @if (ed !== 'new' && ed.approval_status === 'approved' && canManage()) { <div class="notice warn" data-note="redraft">{{ 'hd.pt.redraft_text' | t }}</div> }
+          @if (ed !== 'new' && ed.approval_status === 'archived') { <div class="notice info">{{ 'hd.pt.archived_note' | t }}</div> }
+          @if (errors()['content']; as e) { <div class="notice error">{{ e | t }}</div> }
+          <fieldset [disabled]="readOnly()" style="border:0;padding:0;margin:0">
+            <div class="two-col">
+              <div class="form-group">
+                <label>{{ 'hd.pt.f.title' | t }} <span class="req">*</span></label>
+                <input type="text" maxlength="200" data-f="title" [value]="f.title" (input)="set('title', $any($event.target).value)" />
+                @if (err('title'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.pw.source' | t }} <span class="req">*</span></label>
+                <input type="text" maxlength="120" data-f="source" [value]="f.source" (input)="set('source', $any($event.target).value)" />
+                @if (err('source'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.pt.source_hint' | t }}</span> }
+              </div>
+            </div>
+            <div class="three-col">
+              <div class="form-group">
+                <label>{{ 'hd.pw.source_ref' | t }}</label>
+                <input type="text" maxlength="500" data-f="source_ref" [value]="f.source_ref" (input)="set('source_ref', $any($event.target).value)" />
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.sp.specialty' | t }}</label>
+                @if (specs().length) {
+                  <select data-f="care_specialty_id" (change)="set('care_specialty_id', $any($event.target).value)">
+                    <option value="">{{ 'hd.all_specialties' | t }}</option>
+                    @for (sp of specs(); track sp.id) { <option [value]="sp.id" [selected]="f.care_specialty_id === '' + sp.id">{{ pick(sp) }}</option> }
+                  </select>
+                } @else {
+                  <input type="number" min="1" dir="ltr" data-f="care_specialty_id" [placeholder]="'hd.all_specialties' | t" [value]="f.care_specialty_id" (input)="set('care_specialty_id', $any($event.target).value)" />
+                }
+                @if (err('care_specialty_id'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.pt.category' | t }}</label>
+                <select data-f="category" (change)="set('category', $any($event.target).value)">
+                  <option value="">—</option>
+                  @for (c of categories; track c) { <option [value]="c" [selected]="f.category === c">{{ catName(c) }}</option> }
+                </select>
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.pt.language' | t }}</label>
+                <select data-f="language" (change)="set('language', $any($event.target).value)">
+                  <option value="" [selected]="!f.language">{{ 'hd.pt.any_language' | t }}</option>
+                  <option value="ar" [selected]="f.language === 'ar'">العربية</option>
+                  <option value="en" [selected]="f.language === 'en'">English</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.pt.duration' | t }}</label>
+                <input type="number" min="1" max="730" dir="ltr" data-f="duration_days" [value]="f.duration_days" (input)="set('duration_days', $any($event.target).value)" />
+                @if (err('duration_days'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.pt.duration_hint' | t }}</span> }
+              </div>
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.pt.description' | t }}</label>
+              <textarea rows="2" maxlength="2000" data-f="description" [value]="f.description" (input)="set('description', $any($event.target).value)"></textarea>
+            </div>
+
+            <!-- goals -->
+            <div class="section-head" style="margin-top:12px">
+              <h4 class="sub-h" style="margin:0">{{ 'hd.pt.goals' | t }}</h4>
+              @if (!readOnly() && f.goals.length < 20) { <button type="button" class="btn-secondary btn-sm" data-act="add-goal" (click)="add('goals')">{{ 'common.add' | t }}</button> }
+            </div>
+            @for (g of f.goals; track $index; let i = $index) {
+              <div class="row-edit one-row" [attr.data-goal]="i">
+                <input type="text" maxlength="500" [value]="g" (input)="setGoal(i, $any($event.target).value)" />
+                @if (!readOnly()) { <button type="button" class="link-btn danger" (click)="removeAt('goals', i)">×</button> }
+              </div>
+            } @empty { <p class="hint">{{ 'hd.pt.none' | t }}</p> }
+            @if (err('content.goals'); as e) { <span class="field-error">{{ e | t }}</span> }
+
+            <div class="form-group" style="margin-top:12px">
+              <label>{{ 'hd.pt.instructions' | t }}</label>
+              <textarea rows="4" maxlength="10000" data-f="instructions" [value]="f.instructions" (input)="set('instructions', $any($event.target).value)"></textarea>
+              @if (err('content.instructions'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+
+            <!-- tasks -->
+            <div class="section-head" style="margin-top:12px">
+              <h4 class="sub-h" style="margin:0">{{ 'hd.ps.tasks' | t }}</h4>
+              @if (!readOnly() && f.tasks.length < 50) { <button type="button" class="btn-secondary btn-sm" data-act="add-task" (click)="add('tasks')">{{ 'common.add' | t }}</button> }
+            </div>
+            @for (tk of f.tasks; track $index; let i = $index) {
+              <div class="q-card" [attr.data-task]="i">
+                <div class="two-col">
+                  <div class="form-group">
+                    <label>{{ 'hd.ps.task_title' | t }} <span class="req">*</span></label>
+                    <input type="text" maxlength="200" [value]="tk.title" (input)="setAt('tasks', i, 'title', $any($event.target).value)" />
+                    @if (err('content.tasks.' + i + '.title'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                  <div class="form-group">
+                    <label>{{ 'hd.ps.frequency' | t }}</label>
+                    <div style="display:flex;gap:8px;align-items:center">
+                      <select (change)="setAt('tasks', i, 'frequency', $any($event.target).value)">
+                        <option value="daily" [selected]="tk.frequency === 'daily'">{{ 'hd.ps.freq.daily' | t }}</option>
+                        <option value="weekly" [selected]="tk.frequency === 'weekly'">{{ 'hd.ps.freq.weekly' | t }}</option>
+                      </select>
+                      <input type="time" dir="ltr" [value]="tk.time_of_day" (input)="setAt('tasks', i, 'time_of_day', $any($event.target).value)" />
+                      <label class="switch"><input type="checkbox" [checked]="tk.reminder" (change)="setAt('tasks', i, 'reminder', $any($event.target).checked)" /> {{ 'hd.ps.reminder' | t }}</label>
+                      <span style="flex:1"></span>
+                      @if (!readOnly()) { <button type="button" class="link-btn danger" (click)="removeAt('tasks', i)">×</button> }
+                    </div>
+                  </div>
+                </div>
+                <textarea rows="2" maxlength="2000" [placeholder]="'hd.ps.task_desc' | t" [value]="tk.description" (input)="setAt('tasks', i, 'description', $any($event.target).value)"></textarea>
+                @if (tk.frequency === 'weekly') {
+                  <div class="chips" style="margin-top:6px">
+                    @for (dd of isoDays; track dd) { <label class="checkbox" style="margin:0 12px 0 0"><input type="checkbox" [checked]="tk.weekdays.includes(dd)" (change)="toggleDayAt('tasks', i, dd, $any($event.target).checked)" /> {{ 'hd.isoday.' + dd | t }}</label> }
+                  </div>
+                  @if (err('content.tasks.' + i + '.weekdays'); as e) { <span class="field-error">{{ e | t }}</span> }
+                }
+                @if (err('content.tasks.' + i); as e) { @if (!err('content.tasks.' + i + '.title') && !err('content.tasks.' + i + '.weekdays')) { <span class="field-error">{{ e | t }}</span> } }
+              </div>
+            } @empty { <p class="hint">{{ 'hd.pt.none' | t }}</p> }
+
+            <!-- measurements -->
+            <div class="section-head" style="margin-top:12px">
+              <h4 class="sub-h" style="margin:0">{{ 'hd.pt.measurements' | t }}</h4>
+              @if (!readOnly() && f.measurements.length < 30) { <button type="button" class="btn-secondary btn-sm" data-act="add-measure" (click)="add('measurements')">{{ 'common.add' | t }}</button> }
+            </div>
+            @for (m of f.measurements; track $index; let i = $index) {
+              <div class="row-edit measure-row" [attr.data-measure]="i">
+                <input type="text" maxlength="120" [placeholder]="'hd.pt.m_name' | t" [value]="m.name" (input)="setAt('measurements', i, 'name', $any($event.target).value)" />
+                <input type="text" dir="ltr" maxlength="30" [placeholder]="'hd.ps.unit' | t" [value]="m.unit" (input)="setAt('measurements', i, 'unit', $any($event.target).value)" />
+                <select (change)="setAt('measurements', i, 'frequency', $any($event.target).value)">
+                  @for (fq of measureFreq; track fq) { <option [value]="fq" [selected]="m.frequency === fq">{{ 'hd.pt.mf.' + fq | t }}</option> }
+                </select>
+                <input type="text" maxlength="120" [placeholder]="'hd.pt.target' | t" [value]="m.target" (input)="setAt('measurements', i, 'target', $any($event.target).value)" />
+                @if (!readOnly()) { <button type="button" class="link-btn danger" (click)="removeAt('measurements', i)">×</button> }
+              </div>
+              @if (err('content.measurements.' + i); as e) { <span class="field-error">{{ e | t }}</span> }
+            } @empty { <p class="hint">{{ 'hd.pt.none' | t }}</p> }
+
+            <!-- follow-up -->
+            <div class="section-head" style="margin-top:12px">
+              <h4 class="sub-h" style="margin:0">{{ 'hd.pt.follow_up' | t }}</h4>
+              @if (!readOnly() && f.follow_up.length < 52) { <button type="button" class="btn-secondary btn-sm" data-act="add-follow" (click)="add('follow_up')">{{ 'common.add' | t }}</button> }
+            </div>
+            @for (x of f.follow_up; track $index; let i = $index) {
+              <div class="row-edit follow-row" [attr.data-follow]="i">
+                <input type="number" min="1" max="730" dir="ltr" [placeholder]="'hd.pt.after_days' | t" [value]="x.after_days" (input)="setAt('follow_up', i, 'after_days', $any($event.target).value)" />
+                <select (change)="setAt('follow_up', i, 'type', $any($event.target).value)">
+                  @for (ft of followTypes; track ft) { <option [value]="ft" [selected]="x.type === ft">{{ 'hd.pt.ft.' + ft | t }}</option> }
+                </select>
+                <input type="text" maxlength="500" [placeholder]="'hd.pk.note' | t" [value]="x.note" (input)="setAt('follow_up', i, 'note', $any($event.target).value)" />
+                @if (!readOnly()) { <button type="button" class="link-btn danger" (click)="removeAt('follow_up', i)">×</button> }
+              </div>
+              @if (err('content.follow_up.' + i); as e) { <span class="field-error">{{ e | t }}</span> }
+            } @empty { <p class="hint">{{ 'hd.pt.none' | t }}</p> }
+
+            <!-- scheduled messages -->
+            <div class="section-head" style="margin-top:12px">
+              <h4 class="sub-h" style="margin:0">{{ 'hd.pt.messages' | t }}</h4>
+              @if (!readOnly() && f.scheduled_messages.length < 20) { <button type="button" class="btn-secondary btn-sm" data-act="add-message" (click)="add('scheduled_messages')">{{ 'common.add' | t }}</button> }
+            </div>
+            @for (x of f.scheduled_messages; track $index; let i = $index) {
+              <div class="q-card" [attr.data-message]="i">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+                  <select (change)="setAt('scheduled_messages', i, 'kind', $any($event.target).value)">
+                    @for (k of msgKinds; track k) { <option [value]="k" [selected]="x.kind === k">{{ 'hd.pt.mk.' + k | t }}</option> }
+                  </select>
+                  @if (x.kind === 'daily' || x.kind === 'weekly') { <input type="time" dir="ltr" [value]="x.time_of_day" (input)="setAt('scheduled_messages', i, 'time_of_day', $any($event.target).value)" /> }
+                  <input type="number" dir="ltr" style="max-width:140px" [placeholder]="'hd.pt.offset' | t" [value]="x.offset_minutes" (input)="setAt('scheduled_messages', i, 'offset_minutes', $any($event.target).value)" />
+                  <span style="flex:1"></span>
+                  @if (!readOnly()) { <button type="button" class="link-btn danger" (click)="removeAt('scheduled_messages', i)">×</button> }
+                </div>
+                @if (x.kind === 'weekly') {
+                  <div class="chips" style="margin-bottom:6px">
+                    @for (dd of isoDays; track dd) { <label class="checkbox" style="margin:0 12px 0 0"><input type="checkbox" [checked]="x.weekdays.includes(dd)" (change)="toggleDayAt('scheduled_messages', i, dd, $any($event.target).checked)" /> {{ 'hd.isoday.' + dd | t }}</label> }
+                  </div>
+                }
+                <textarea rows="2" maxlength="2000" [placeholder]="'hd.pt.m_body' | t" [value]="x.body" (input)="setAt('scheduled_messages', i, 'body', $any($event.target).value)"></textarea>
+                @if (err('content.scheduled_messages.' + i); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            } @empty { <p class="hint">{{ 'hd.pt.none' | t }}</p> }
+
+            <!-- sections -->
+            <div class="section-head" style="margin-top:12px">
+              <h4 class="sub-h" style="margin:0">{{ 'hd.pt.sections' | t }}</h4>
+              @if (!readOnly() && f.sections.length < 20) { <button type="button" class="btn-secondary btn-sm" data-act="add-section" (click)="add('sections')">{{ 'common.add' | t }}</button> }
+            </div>
+            @for (x of f.sections; track $index; let i = $index) {
+              <div class="q-card" [attr.data-section]="i">
+                <div style="display:flex;gap:8px;margin-bottom:6px">
+                  <input type="text" style="flex:1" maxlength="200" [placeholder]="'hd.pt.s_title' | t" [value]="x.title" (input)="setAt('sections', i, 'title', $any($event.target).value)" />
+                  @if (!readOnly()) { <button type="button" class="link-btn danger" (click)="removeAt('sections', i)">×</button> }
+                </div>
+                <textarea rows="3" maxlength="5000" [value]="x.body" (input)="setAt('sections', i, 'body', $any($event.target).value)"></textarea>
+                @if (err('content.sections.' + i); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            } @empty { <p class="hint">{{ 'hd.pt.none' | t }}</p> }
+            <span class="hint block" style="margin-top:8px">{{ 'hd.pt.no_dates' | t }}</span>
+          </fieldset>
+        }
+      </div>
+      <div class="modal-foot">
+        @if (ed !== 'new' && canManage() && form()) {
+          @if (ed.approval_status === 'draft') { <button class="btn-success" data-act="approve-modal" (click)="approve(ed)">{{ 'common.approve' | t }}</button> }
+          @if (ed.approval_status !== 'archived') { <button class="btn-danger" data-act="archive-modal" (click)="archive(ed)">{{ 'hd.pw.archive' | t }}</button> }
+        }
+        <span style="flex:1"></span>
+        <button class="btn-secondary" (click)="close()">{{ (readOnly() ? 'common.close' : 'common.cancel') | t }}</button>
+        @if (!readOnly()) { <button class="btn-primary" data-act="save-plan-template" [disabled]="saving() || !form()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button> }
+      </div>
+    </div>
+  </div>
+}

@@ -89,6 +89,10 @@ export class DialogService {
     /** Keeps the dialog open on an empty value instead of closing silently. */
     required?: boolean;
     requiredText?: string;
+    /** With `required`: the shortest trimmed value accepted, and what to say below it. */
+    minLength?: number;
+    minLengthText?: string;
+    maxLength?: number;
     params?: DialogParams;
   }): Promise<string | null> {
     const result: SweetAlertResult = await Swal.fire({
@@ -105,8 +109,14 @@ export class DialogService {
       reverseButtons: true,
       // Without this the caller's own `if (!reason) return;` closes the dialog
       // and does nothing at all, which reads as a dead button.
+      inputAttributes: opts.maxLength ? { maxlength: String(opts.maxLength) } : undefined,
       inputValidator: opts.required
-        ? (value: string) => (value && value.trim() ? undefined : this.t(opts.requiredText ?? 'dialog.required'))
+        ? (value: string) => {
+            const v = (value ?? '').trim();
+            if (!v) return this.t(opts.requiredText ?? 'dialog.required');
+            if (opts.minLength && v.length < opts.minLength) return this.t(opts.minLengthText ?? 'dialog.required', { min: opts.minLength });
+            return undefined;
+          }
         : undefined
     });
     return result.isConfirmed ? (result.value ?? '') : null;

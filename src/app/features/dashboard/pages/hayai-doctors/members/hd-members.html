@@ -46,6 +46,14 @@
             @for (s of list('availability'); track s.key) { <option [value]="s.key" [selected]="f().availability_status === s.key">{{ pick(s) }}</option> }
           </select>
         </label>
+        <label class="field">
+          <span>{{ 'hd.mem.activation' | t }}</span>
+          <select data-filter="awaiting_activation" (change)="setFilter('awaiting_activation', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            <option value="1" [selected]="f().awaiting_activation === '1'">{{ 'hd.mem.awaiting' | t }}</option>
+            <option value="0" [selected]="f().awaiting_activation === '0'">{{ 'hd.mem.activated' | t }}</option>
+          </select>
+        </label>
       </div>
     </div>
 
@@ -83,7 +91,7 @@
                 </td>
                 <td>{{ pick(m.specialty) }}<span class="sub">{{ m.team ? pick(m.team) : ('hd.mem.no_team' | t) }}</span></td>
                 <td>{{ label('roles', m.role, m.role_label) }}</td>
-                <td><span class="pill" [ngClass]="'pill-' + m.status">{{ label('membership_statuses', m.status, m.status_label) }}</span></td>
+                <td><span class="pill" [ngClass]="'pill-' + m.status">{{ label('membership_statuses', m.status, m.status_label) }}</span>@if (m.awaiting_activation) { <span class="pill pill-awaiting" data-awaiting>{{ 'hd.mem.awaiting' | t }}</span> }</td>
                 <td>
                   <span class="pill" [ngClass]="'pill-' + m.availability_status">{{ label('availability', m.availability_status, m.availability_status_label) }}</span>
                   <span class="sub">{{ (m.on_shift ? 'hd.mem.on_shift' : 'hd.mem.off_shift') | t }}</span>

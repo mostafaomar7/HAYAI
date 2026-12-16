@@ -200,6 +200,27 @@ const LINK_ID_TYPE: Record<string, 'user' | 'organization' | 'facility' | 'docto
   'medical-devices': 'facility'
 };
 
+/**
+ * HAYAI Doctors 1C alerts name their record in `data` (`package_id`,
+ * `appointment_id`); used only when the alert has no `dashboard_path`.
+ */
+function hayaiDoctorsTarget(data?: SystemNotificationData | null, type?: string | null): string | null {
+  const kind = type || (typeof data?.['type'] === 'string' ? data['type'] as string : '');
+  const id = (k: string) => {
+    const n = Number(data?.[k]);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  };
+  if (kind === 'hayai_care_custom_package_proposed') {
+    const p = id('package_id');
+    return '/dashboard/hayai-doctors/packages?tab=proposed' + (p ? `&open=${p}` : '');
+  }
+  if (kind === 'hayai_care_appointment_doctor_no_show') {
+    const a = id('appointment_id');
+    return '/dashboard/hayai-doctors/coordination?tab=appointments' + (a ? `&open=${a}` : '');
+  }
+  return null;
+}
+
 /** API segments that have a dashboard screen of their own, not an account. */
 const LINK_DIRECT_ROUTE: Record<string, string> = {
   'external-device-orders': '/dashboard/internal-devices/orders'
@@ -212,13 +233,17 @@ const LINK_DIRECT_ROUTE: Record<string, string> = {
  */
 export function notificationTarget(
   link: string | null | undefined,
-  dashboardPath?: string | null
+  dashboardPath?: string | null,
+  data?: SystemNotificationData | null,
+  type?: string | null
 ): string | null {
   // The backend's own answer, when the alert has one (every alert since
   // 2026-10-16). It also covers reports, support tickets, deletion requests,
   // website leads and purchases, which the mapping below has no route for.
   // Only a dashboard route is followed; anything else falls back to the map.
   if (typeof dashboardPath === 'string' && dashboardPath.startsWith('/dashboard/')) return dashboardPath;
+  const hd = hayaiDoctorsTarget(data, type);
+  if (hd) return hd;
   if (!link) return null;
   // Already a dashboard route — pass it through, so this keeps working if the
   // backend starts sending real routes.

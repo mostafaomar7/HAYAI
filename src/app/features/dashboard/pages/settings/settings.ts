@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   PlatformSetting,
@@ -71,7 +72,12 @@ export class Settings {
 
   dirtyCount = computed(() => Object.keys(this.edits()).length);
 
+  /** A link such as `/dashboard/settings#hayai_doctors.cost_usd_rate_piastres` lands on its row. */
+  focusKey = signal<string | null>(null);
+  private route = inject(ActivatedRoute);
+
   constructor() {
+    this.focusKey.set(this.route.snapshot.fragment || null);
     this.load();
   }
 
@@ -79,7 +85,7 @@ export class Settings {
     this.loading.set(true);
     this.loadError.set(null);
     this.svc.list().subscribe({
-      next: rows => { this.rows.set(rows); this.edits.set({}); this.loading.set(false); },
+      next: rows => { this.rows.set(rows); this.edits.set({}); this.loading.set(false); this.scrollToFocus(); },
       error: () => { this.loadError.set('settings.load_failed'); this.loading.set(false); }
     });
   }
@@ -104,6 +110,35 @@ export class Settings {
    */
   groupLabel(name: string): string {
     return this.label('settings.group.' + name, name);
+  }
+
+  /**
+   * Our translated help line when we wrote one (the API's description is
+   * English only), the API's otherwise.
+   */
+  descOf(row: PlatformSetting): string | null {
+    const token = 'settings.desc.' + row.key;
+    const t = this.i18n.translate(token);
+    return t !== token ? t : row.description;
+  }
+
+  /**
+   * The AI-allowance wording ("≈ N answers") is wrong for HAYAI Doctors numbers,
+   * which are minutes, days, hours or piastres: those rows say their unit and
+   * what an empty box means instead.
+   */
+  unitHint(row: PlatformSetting): string | null {
+    const token = 'settings.unit.' + row.key;
+    if (this.i18n.translate(token) === token) return null;
+    const v = this.valueOf(row);
+    const empty = v === null || v === undefined || v === '';
+    return empty ? this.i18n.translate('settings.unit_empty.' + row.key) : this.i18n.translate(token, { n: String(v) });
+  }
+
+  private scrollToFocus(): void {
+    const key = this.focusKey();
+    if (!key || typeof document === 'undefined') return;
+    setTimeout(() => document.getElementById(key)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   }
 
   keyLabel(key: string): string {

@@ -140,6 +140,32 @@ export abstract class HdPage {
     return s ? this.pick(s) : v;
   }
 
+  // ------------------------------------------------------------ 1C helpers
+
+  /** 1234.5 → "1,234.50 EGP" (ج.م in Arabic), kept left-to-right inside Arabic text. */
+  money(v: number | string | null | undefined, currency = 'EGP'): string {
+    if (v === null || v === undefined || v === '') return '—';
+    const n = Number(v);
+    if (!isFinite(n)) return '—';
+    const cur = currency === 'EGP' && this.i18n.lang() === 'ar' ? 'ج.م' : currency;
+    const s = n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return '⁦' + `${s} ${cur}` + '⁩';
+  }
+
+  /** A percentage the API sends as a number, or "—". */
+  pct(v: number | null | undefined): string {
+    return typeof v === 'number' && isFinite(v) ? '⁦' + (Math.round(v * 100) / 100) + '%⁩' : '—';
+  }
+
+  /** A reason the contract wants between 2 and 1000 characters; null when cancelled. */
+  async askReason(opts: { title: string; text?: string; confirmText?: string; danger?: boolean; params?: Record<string, string | number>; optional?: boolean }): Promise<string | null> {
+    const v = await this.dialog.prompt({
+      title: opts.title, text: opts.text, inputType: 'textarea', confirmText: opts.confirmText, danger: opts.danger,
+      required: !opts.optional, minLength: 2, minLengthText: 'hd.err.reason_min', maxLength: 1000, params: opts.params
+    });
+    return v === null ? null : v.trim();
+  }
+
   /** 90 → "1h 30m" (Arabic: "1س 30د"). Minutes stay the unit the API uses. */
   mins(n: number | null | undefined): string {
     if (typeof n !== 'number' || !isFinite(n)) return '—';
@@ -185,3 +211,33 @@ export function intOrNull(v: string | number | null | undefined): number | null 
 
 /** `lower_snake` keys, as the API requires for specialty and document keys. */
 export const SNAKE_KEY = /^[a-z][a-z0-9_]*$/;
+
+/** Question, chip and medical-update keys: a letter first (`^[a-z][a-z0-9_]{0,n}$`). */
+export const LETTER_KEY = /^[a-z][a-z0-9_]*$/;
+
+/** Today in Cairo as `Y-m-d`, moved by `days`. Read from the time zone, since Egypt has summer time again. */
+export function cairoDay(days = 0): string {
+  const now = new Date(Date.now() + days * 86400e3);
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  } catch {
+    return new Date(now.getTime() + 2 * 3600e3).toISOString().slice(0, 10);
+  }
+}
+
+/** A number box → number, null when empty, NaN when not a number. Decimals allowed. */
+export function numOrNull(v: string | number | null | undefined): number | null {
+  if (v === null || v === undefined || String(v).trim() === '') return null;
+  const n = Number(String(v).trim());
+  return isFinite(n) ? n : NaN;
+}
+
+/**
+ * The first 422 message for a field path or anything under it
+ * (`default_tasks.2` finds `default_tasks.2.title`).
+ */
+export function fieldErr(errors: Record<string, string>, key: string): string | null {
+  if (errors[key]) return errors[key];
+  const hit = Object.keys(errors).find(k => k.startsWith(key + '.'));
+  return hit ? errors[hit] : null;
+}

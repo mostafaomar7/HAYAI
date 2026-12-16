@@ -40,6 +40,7 @@
 }
 .setting:last-child { border-bottom: 0; }
 /* An edited row is marked so the admin can see what Save will send. */
+.setting.focus { background: #FFFBEB; }
 .setting.dirty { box-shadow: inset 3px 0 0 #2563EB; padding-inline-start: 12px; margin-inline-start: -12px; }
 :host-context([dir="rtl"]) .setting.dirty { box-shadow: inset -3px 0 0 #2563EB; }
 

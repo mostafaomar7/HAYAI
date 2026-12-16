@@ -28,7 +28,9 @@
     </div>
     @if (tab() === 'waiting') { <div class="notice info" style="margin:12px 20px 0">{{ 'hd.co.waiting_note' | t : { n: waitingPerPage } }}</div> }
 
-    @if (tab() === 'late') {
+    @if (tab() === 'appointments') {
+      <app-hd-appointments [specialtyId]="specialtyId()" [membershipId]="membershipId()" />
+    } @else if (tab() === 'late') {
       <app-hd-escalations [specialtyId]="specialtyId()" />
     } @else if (tab() === 'urgent') {
       <app-hd-safety-events [specialtyId]="specialtyId()" />
