@@ -62,6 +62,7 @@
                 </label>
                 @if (optLabel(k, 'en') || optLabel(k, 'ar')) { <span class="pill pill-planned">{{ 'hd.as.renamed' | t }}</span> }
                 <span class="mono-key" dir="ltr">{{ k }}</span>
+                @if (k === 'send_meal_photo' && !isOn(k)) { <span class="hint" data-note="meal-photo">{{ 'hd.as.meal_photo_hint' | t }}</span> }
                 <span class="spacer"></span>
                 @if (canManage()) {
                   <button type="button" class="icon-btn" data-act="rename" (click)="renaming.set(renaming() === k ? null : k)" [attr.aria-label]="'hd.as.rename' | t">✎</button>

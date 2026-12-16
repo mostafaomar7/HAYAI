@@ -278,6 +278,7 @@
       <!-- ========================================================= 1B panels -->
       @if (tab() === 'assistant') {
         <app-hd-assistant [specialtyId]="s.id" [teamName]="pick(s, 'team_name') || pick(s)" [capabilityOn]="chatbotOn()" />
+        <app-hd-doctor-assistant [specialtyId]="s.id" />
       }
       @if (tab() === 'timeline') {
         <app-hd-policy [specialtyId]="s.id" />

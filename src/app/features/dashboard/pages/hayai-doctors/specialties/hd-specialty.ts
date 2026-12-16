@@ -18,6 +18,7 @@ import { PaginationComponent } from '../../../../../shared/ui/pagination.compone
 import { debounce } from '../../../../../shared/utils/debounce.util';
 import { HdPage, SNAKE_KEY, intOrNull, textOrNull } from '../hd-shared';
 import { HdAssistantPanel } from './hd-assistant';
+import { HdDoctorAssistantPanel } from './hd-doctor-assistant';
 import { HdPolicyPanel } from './hd-policy';
 import { HdPlanSettingsPanel } from './hd-plan-settings';
 import { HdRatingSettingsPanel } from './hd-rating-settings';
@@ -63,7 +64,7 @@ interface DoctorPick { id: number; user_id: number | null; name: string; special
 @Component({
   selector: 'app-hd-specialty',
   standalone: true,
-  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdAssistantPanel, HdPolicyPanel, HdPlanSettingsPanel, HdRatingSettingsPanel, HdMedicalUpdatesPanel, HdPackagesPage],
+  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdAssistantPanel, HdDoctorAssistantPanel, HdPolicyPanel, HdPlanSettingsPanel, HdRatingSettingsPanel, HdMedicalUpdatesPanel, HdPackagesPage],
   templateUrl: './hd-specialty.html',
   styleUrls: ['../../website/shared/website.shared.css', '../hd.css']
 })

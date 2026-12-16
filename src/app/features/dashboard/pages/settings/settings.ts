@@ -132,7 +132,11 @@ export class Settings {
     if (this.i18n.translate(token) === token) return null;
     const v = this.valueOf(row);
     const empty = v === null || v === undefined || v === '';
-    return empty ? this.i18n.translate('settings.unit_empty.' + row.key) : this.i18n.translate(token, { n: String(v) });
+    if (empty) return this.i18n.translate('settings.unit_empty.' + row.key);
+    // Some caps read 0 as "nothing" (the opposite of empty): say so when the row has that sentence.
+    const zero = 'settings.unit_zero.' + row.key;
+    if (Number(v) === 0 && this.i18n.translate(zero) !== zero) return this.i18n.translate(zero);
+    return this.i18n.translate(token, { n: String(v) });
   }
 
   private scrollToFocus(): void {

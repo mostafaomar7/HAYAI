@@ -434,6 +434,22 @@ export const DASHBOARD_ROUTES: Routes = [
     loadComponent: () => import('./pages/hayai-doctors/content/hd-plan-templates').then(m => m.HdPlanTemplatesPage)
   },
   {
+    path: 'hayai-doctors/food-items',
+    data: { title: 'menu.hd.food_items' },
+    loadComponent: () => import('./pages/hayai-doctors/content/hd-food-items').then(m => m.HdFoodItemsPage)
+  },
+  {
+    path: 'hayai-doctors/tracking-parameters',
+    data: { title: 'menu.hd.tracking' },
+    loadComponent: () => import('./pages/hayai-doctors/content/hd-tracking').then(m => m.HdTrackingPage)
+  },
+  // P2 H: super admins only (the backend refuses anyone else).
+  {
+    path: 'hayai-doctors/break-glass',
+    data: { title: 'menu.hd.break_glass' },
+    loadComponent: () => import('./pages/hayai-doctors/break-glass/hd-break-glass').then(m => m.HdBreakGlassPage)
+  },
+  {
     path: 'hayai-doctors/forms',
     data: { title: 'menu.hd.forms' },
     loadComponent: () => import('./pages/hayai-doctors/forms/hd-forms').then(m => m.HdFormsPage)

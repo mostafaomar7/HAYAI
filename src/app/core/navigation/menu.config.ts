@@ -53,6 +53,8 @@ export const MENU_ITEMS: MenuItem[] = [
       { id: 'HdPathways', label: 'menu.hd.pathways', route: '/dashboard/hayai-doctors/pathways', area: 'hayai_doctors_content' },
       { id: 'HdPlanTemplates', label: 'menu.hd.plan_templates', route: '/dashboard/hayai-doctors/plan-templates', area: 'hayai_doctors_content' },
       { id: 'HdForms', label: 'menu.hd.forms', route: '/dashboard/hayai-doctors/forms', area: 'hayai_doctors_content' },
+      { id: 'HdFoodItems', label: 'menu.hd.food_items', route: '/dashboard/hayai-doctors/food-items', area: 'hayai_doctors_content' },
+      { id: 'HdTracking', label: 'menu.hd.tracking', route: '/dashboard/hayai-doctors/tracking-parameters', area: 'hayai_doctors_content' },
       { id: 'HdCarePlans', label: 'menu.hd.plans', route: '/dashboard/hayai-doctors/plans', area: 'hayai_doctors' },
       { id: 'HdRatings', label: 'menu.hd.ratings', route: '/dashboard/hayai-doctors/ratings', area: 'hayai_doctors' },
       { id: 'HdPackages', label: 'menu.hd.packages', route: '/dashboard/hayai-doctors/packages', area: 'hayai_doctors' },
@@ -61,6 +63,7 @@ export const MENU_ITEMS: MenuItem[] = [
       { id: 'HdAnalytics', label: 'menu.hd.analytics', route: '/dashboard/hayai-doctors/analytics', area: 'hayai_doctors' },
       { id: 'HdSupport', label: 'menu.hd.support', route: '/dashboard/hayai-doctors/support', area: 'hayai_doctors_support' },
       { id: 'HdCoordination', label: 'menu.hd.coordination', route: '/dashboard/hayai-doctors/coordination', area: 'hayai_doctors_coordination' },
+      { id: 'HdBreakGlass', label: 'menu.hd.break_glass', route: '/dashboard/hayai-doctors/break-glass', area: SUPER_ADMIN_ONLY },
     ]
   },
   { id: 'PlansManagements', label: 'menu.plans', iconName: 'plans', route: '/dashboard/plans', area: 'subscriptions', roles: ['admin'] },

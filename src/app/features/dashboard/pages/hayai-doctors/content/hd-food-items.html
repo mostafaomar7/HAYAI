@@ -1,0 +1,231 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.fi.title' | t }}</h2>
+        <p class="sub">{{ 'hd.fi.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area filters">
+        <label class="field">
+          <span>{{ 'common.search' | t }}</span>
+          <input type="search" maxlength="100" data-filter="q" [value]="q()" (change)="setFilter('q', $any($event.target).value)" />
+        </label>
+        <label class="field">
+          <span>{{ 'hd.fi.category' | t }}</span>
+          <select data-filter="category" (change)="setFilter('fCategory', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (c of categories; track c) { <option [value]="c" [selected]="fCategory() === c">{{ catName(c) }}</option> }
+          </select>
+        </label>
+        <label class="field">
+          <span>{{ 'hd.fi.local' | t }}</span>
+          <select data-filter="is_local" (change)="setFilter('fLocal', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            <option value="1" [selected]="fLocal() === '1'">{{ 'hd.fi.local_only' | t }}</option>
+            <option value="0" [selected]="fLocal() === '0'">{{ 'hd.fi.not_local' | t }}</option>
+          </select>
+        </label>
+        @if (canManage() && owner() === 'hayai') { <button class="btn-primary" data-act="new-food" (click)="open('new')">{{ 'hd.fi.add' | t }}</button> }
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab" data-owner="hayai" [class.active]="owner() === 'hayai'" (click)="setOwner('hayai')">{{ 'hd.fi.owner.hayai' | t }}</button>
+      <button type="button" class="tab" data-owner="doctors" [class.active]="owner() === 'doctors'" (click)="setOwner('doctors')">{{ 'hd.fi.owner.doctors' | t }}</button>
+    </div>
+    @if (owner() === 'hayai') {
+      <div class="quick-ranges" style="padding:12px 20px 0">
+        @for (t of tabs; track t) {
+          <button type="button" class="chip-btn" [attr.data-tab]="t" [class.on]="tab() === t" (click)="setTab(t)">{{ 'hd.pw.tab.' + t | t }}</button>
+        }
+      </div>
+      <div class="notice info" style="margin:12px 20px 0">{{ 'hd.fi.note' | t }}</div>
+    } @else {
+      <div class="notice info" style="margin:12px 20px 0" data-note="doctors">{{ 'hd.fi.doctors_note' | t }}</div>
+    }
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'hd.fi.food' | t }}</th>
+            <th>{{ 'hd.fi.category' | t }}</th>
+            <th>{{ 'hd.fi.kcal' | t }}</th>
+            <th>{{ 'hd.fi.source' | t }}</th>
+            <th>{{ 'common.status' | t }}</th>
+            <th>{{ 'common.updated_at' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="7" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else {
+            @for (f of items(); track f.id) {
+              <tr [attr.data-food]="f.id">
+                <td class="name-cell">{{ mainName(f) }}
+                  @if (f.is_local) { <span class="pill pill-planned" data-local>{{ 'hd.fi.local_tag' | t }}</span> }
+                  <span class="sub">@if (otherName(f); as o) { {{ o }} · }{{ prepName(f.preparation, f.preparation_label) }}</span>
+                  @if (f.revision_of_id) { <span class="sub" data-revision-of>{{ 'hd.fi.revision_of' | t : { id: f.revision_of_id } }}</span> }
+                  @if (f.replaced_by_id) { <span class="sub" data-replaced-by>{{ 'hd.fi.replaced_by' | t : { id: f.replaced_by_id } }}</span> }
+                  @if (f.copied_from_id) { <span class="sub" data-copied-from>{{ 'hd.fi.copied_from' | t : { id: f.copied_from_id } }}</span> }
+                </td>
+                <td>{{ catName(f.category, f.category_label) }}</td>
+                <td class="num">{{ kcal(f) }}</td>
+                <td class="text-cell">@if (f.source) { {{ f.source }}<span class="sub">{{ f.source_ref || ('hd.fi.no_ref' | t) }}</span> } @else { <span class="warn-num">{{ 'hd.fi.no_source' | t }}</span> }</td>
+                <td>
+                  <span class="pill" [ngClass]="'pill-' + f.approval_status">{{ 'hd.pw.st.' + f.approval_status | t }}</span>
+                  @if (f.owner === 'doctor') { <span class="sub">{{ 'hd.fi.private' | t }}</span> }
+                </td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(f.updated_at) }}</bdi></td>
+                <td>
+                  <div class="row-actions">
+                    <button class="link-btn" data-act="edit" (click)="open(f)">{{ (canManage() && f.owner === 'hayai' && f.approval_status !== 'archived' ? 'common.edit' : 'common.view') | t }}</button>
+                    @if (canApprove(f)) { <button class="link-btn" data-act="approve" (click)="approve(f)">{{ 'common.approve' | t }}</button> }
+                    @else if (approveBlocked(f)) { <button class="link-btn" data-act="approve" disabled [title]="'hd.fi.self_hint' | t">{{ 'common.approve' | t }}</button> }
+                    @if (canManage() && f.owner === 'hayai' && f.approval_status !== 'archived') { <button class="link-btn danger" data-act="archive" (click)="archive(f)">{{ 'hd.pw.archive' | t }}</button> }
+                    @if (canManage() && f.owner === 'doctor') { <button class="link-btn" data-act="copy" (click)="copy(f)">{{ 'hd.fi.copy' | t }}</button> }
+                  </div>
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="7" class="table-hint">{{ (owner() === 'doctors' ? 'hd.fi.empty_doctors' : 'hd.fi.empty') | t }}</td></tr> }
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+  </div>
+</div>
+
+@if (editing() || editLoading()) {
+  @let ed = editing();
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal wide" style="max-width:980px" (click)="$event.stopPropagation()" data-modal="food">
+      <div class="modal-head">
+        <h3>
+          @if (ed === 'new') { {{ 'hd.fi.add' | t }} }
+          @else if (ed) {
+            {{ mainName(ed) }} <span class="mono-key" dir="ltr">#{{ ed.id }}</span>
+            <span class="pill" [ngClass]="'pill-' + ed.approval_status" data-status>{{ 'hd.pw.st.' + ed.approval_status | t }}</span>
+          }
+        </h3>
+        <button class="modal-close" (click)="close()">×</button>
+      </div>
+      <div class="modal-body">
+        @if (editLoading() || !form()) {
+          <p class="table-hint">{{ 'common.loading' | t }}</p>
+        } @else {
+          @let f = form()!;
+          @if (ed && ed !== 'new') {
+            <div class="chips" style="margin-bottom:10px">
+              <span class="pill pill-off">{{ (ed.owner === 'hayai' ? 'hd.fi.owner.hayai' : 'hd.fi.private') | t }}</span>
+              @if (ed.revision_of_id) { <button type="button" class="chip-btn" data-link="revision-of" (click)="openId(ed.revision_of_id)">{{ 'hd.fi.revision_of' | t : { id: ed.revision_of_id } }}</button> }
+              @if (ed.replaced_by_id) { <button type="button" class="chip-btn" data-link="replaced-by" (click)="openId(ed.replaced_by_id)">{{ 'hd.fi.replaced_by' | t : { id: ed.replaced_by_id } }}</button> }
+              @if (ed.copied_from_id) { <span class="chip-btn" data-copied-from>{{ 'hd.fi.copied_from' | t : { id: ed.copied_from_id } }}</span> }
+            </div>
+            @if (ed.owner === 'doctor') { <div class="notice warn" data-note="private">{{ 'hd.fi.private_note' | t }}</div> }
+            @else if (ed.approval_status === 'approved' && canManage()) { <div class="notice warn" data-note="revision">{{ 'hd.fi.revision_text' | t }}</div> }
+            @else if (ed.approval_status === 'archived') { <div class="notice info" data-note="archived">{{ 'hd.fi.archived_note' | t }}</div> }
+            @if (approveBlocked(ed)) { <div class="notice info" data-note="self">{{ 'hd.fi.self_hint' | t }}</div> }
+          }
+
+          <fieldset [disabled]="readOnly()" style="border:0;padding:0;margin:0">
+            <h4 class="sub-h">{{ 'hd.fi.basics' | t }}</h4>
+            <div class="two-col">
+              <div class="form-group">
+                <label>{{ 'hd.fi.name_en' | t }}</label>
+                <input type="text" dir="ltr" maxlength="191" data-f="name_en" [value]="f.name_en" (input)="set('name_en', $any($event.target).value)" />
+                @if (err('name_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.fi.name_ar' | t }}</label>
+                <input type="text" dir="rtl" maxlength="191" data-f="name_ar" [value]="f.name_ar" (input)="set('name_ar', $any($event.target).value)" />
+                @if (err('name_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            </div>
+            <span class="hint block" style="margin:-6px 0 10px">{{ 'hd.fi.name_hint' | t }}</span>
+            <div class="three-col">
+              <div class="form-group">
+                <label>{{ 'hd.fi.category' | t }} @if (ed === 'new') { <span class="req">*</span> }</label>
+                <select data-f="category" (change)="set('category', $any($event.target).value)">
+                  <option value="">—</option>
+                  @for (c of categories; track c) { <option [value]="c" [selected]="f.category === c">{{ catName(c) }}</option> }
+                </select>
+                @if (err('category'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.fi.preparation' | t }}</label>
+                <select data-f="preparation" (change)="set('preparation', $any($event.target).value)">
+                  <option value="">—</option>
+                  @for (p of preparations; track p) { <option [value]="p" [selected]="f.preparation === p">{{ prepName(p) }}</option> }
+                </select>
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.fi.default_unit' | t }}</label>
+                <select data-f="default_unit" (change)="set('default_unit', $any($event.target).value)">
+                  <option value="">{{ unitName('gram') }}</option>
+                  @for (u of units; track u) { <option [value]="u" [selected]="f.default_unit === u">{{ unitName(u) }}</option> }
+                </select>
+              </div>
+            </div>
+            <label class="switch"><input type="checkbox" data-f="is_local" [checked]="f.is_local" (change)="setLocal($any($event.target).checked)" /> {{ 'hd.fi.local_tag' | t }}</label>
+
+            <h4 class="sub-h" style="margin-top:16px">{{ 'hd.fi.source_h' | t }}</h4>
+            <div class="two-col">
+              <div class="form-group">
+                <label>{{ 'hd.fi.source' | t }}</label>
+                <input type="text" maxlength="191" data-f="source" [value]="f.source" (input)="set('source', $any($event.target).value)" />
+                @if (err('source'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.fi.source_ref' | t }}</label>
+                <input type="text" maxlength="500" data-f="source_ref" [value]="f.source_ref" (input)="set('source_ref', $any($event.target).value)" />
+                @if (err('source_ref'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            </div>
+            <span class="hint block">{{ 'hd.fi.source_hint' | t }}</span>
+
+            <h4 class="sub-h" style="margin-top:16px">{{ 'hd.fi.unit_grams' | t }}</h4>
+            <span class="hint block" style="margin-bottom:8px" data-note="volume">{{ 'hd.fi.unit_grams_hint' | t }}</span>
+            <div class="three-col">
+              @for (u of unitGrams; track u) {
+                <div class="form-group">
+                  <label>{{ (u === 'milliliter' ? 'hd.fi.density' : 'hd.fi.grams_of') | t : { unit: unitName(u) } }}</label>
+                  <input type="number" min="0" step="any" dir="ltr" [attr.data-grams]="u" [value]="f.unit_grams[u] || ''" (input)="setGrams(u, $any($event.target).value)" />
+                  @if (err('unit_grams.' + u); as e) { <span class="field-error">{{ e | t }}</span> }
+                </div>
+              }
+            </div>
+            @if (err('unit_grams'); as e) { <span class="field-error">{{ e | t }}</span> }
+
+            <h4 class="sub-h" style="margin-top:16px">{{ 'hd.fi.nutrients' | t }}</h4>
+            <span class="hint block" style="margin-bottom:8px">{{ 'hd.fi.nutrients_hint' | t }}</span>
+            <div class="three-col">
+              @for (n of nutrients; track n.key) {
+                <div class="form-group">
+                  <label>{{ nutName(n.key) }} <span class="hint">({{ nutUnit(n.unit) }})</span></label>
+                  <input type="number" min="0" [max]="n.max" step="any" dir="ltr" [attr.data-nutrient]="n.key" [value]="f.nutrients[n.key] || ''" (input)="setNutrient(n.key, $any($event.target).value)" />
+                  @if (err('nutrients_per_100g.' + n.key); as e) { <span class="field-error">{{ e | t }}</span> }
+                </div>
+              }
+            </div>
+            @if (err('nutrients_per_100g'); as e) { <span class="field-error">{{ e | t }}</span> }
+          </fieldset>
+        }
+      </div>
+      <div class="modal-foot">
+        @if (ed && ed !== 'new' && form()) {
+          @if (canApprove(ed)) { <button class="btn-success" data-act="approve-modal" (click)="approve(ed)">{{ 'common.approve' | t }}</button> }
+          @else if (approveBlocked(ed)) { <button class="btn-success" data-act="approve-modal" disabled [title]="'hd.fi.self_hint' | t">{{ 'common.approve' | t }}</button> }
+          @if (canManage() && ed.owner === 'hayai' && ed.approval_status !== 'archived') { <button class="btn-danger" data-act="archive-modal" (click)="archive(ed)">{{ 'hd.pw.archive' | t }}</button> }
+          @if (canManage() && ed.owner === 'doctor') { <button class="btn-primary" data-act="copy-modal" (click)="copy(ed)">{{ 'hd.fi.copy' | t }}</button> }
+        }
+        <span style="flex:1"></span>
+        <button class="btn-secondary" (click)="close()">{{ (readOnly() ? 'common.close' : 'common.cancel') | t }}</button>
+        @if (!readOnly() && form()) { <button class="btn-primary" data-act="save-food" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button> }
+      </div>
+    </div>
+  </div>
+}

@@ -617,9 +617,92 @@ export interface HdPlanSettings {
   default_tasks: HdDefaultTask[];
   review_frequency_days: number | null;
   package_permissions: string[];
-  choices: { plan_types: { key: string; label: string }[]; package_types: { key: string; label_en: string; label_ar: string; label?: string }[] };
+  /** P2: the day types a new nutrition plan starts with; null = standard only. */
+  day_variants?: string[] | null;
+  choices: { plan_types: { key: string; label: string }[]; package_types: { key: string; label_en: string; label_ar: string; label?: string }[]; day_variants?: { key: string; label: string }[] };
 }
-export type HdPlanSettingsBody = Partial<Pick<HdPlanSettings, 'plan_type' | 'label_en' | 'label_ar' | 'tracking_parameters' | 'required_measurements' | 'default_tasks' | 'review_frequency_days' | 'package_permissions'>>;
+export type HdPlanSettingsBody = Partial<Pick<HdPlanSettings, 'plan_type' | 'label_en' | 'label_ar' | 'tracking_parameters' | 'required_measurements' | 'default_tasks' | 'review_frequency_days' | 'package_permissions' | 'day_variants'>>;
+
+// ================================================================ Phase 2
+
+// ---- B: HAYAI food items (area hayai_doctors_content)
+export const HD_FOOD_CATEGORIES = ['grains_bread', 'legumes', 'vegetables', 'fruits', 'meat_poultry', 'fish_seafood', 'eggs', 'dairy', 'fats_oils', 'nuts_seeds', 'sweets', 'beverages', 'mixed_dishes', 'street_food', 'restaurant_food', 'local_products', 'other'] as const;
+export const HD_FOOD_PREPARATIONS = ['raw', 'cooked', 'boiled', 'steamed', 'grilled', 'roasted', 'baked', 'fried', 'stewed'] as const;
+export const HD_FOOD_UNITS = ['gram', 'kilogram', 'milliliter', 'cup', 'tablespoon', 'teaspoon', 'piece', 'slice', 'serving'] as const;
+/** Units whose weight a food can carry (`unit_grams`); milliliter is the density in g per ml. */
+export const HD_FOOD_UNIT_GRAMS = ['milliliter', 'cup', 'tablespoon', 'teaspoon', 'piece', 'slice', 'serving'] as const;
+/** The 14 nutrients per 100 g, with their unit and physical (typing) cap. */
+export const HD_NUTRIENTS: { key: string; unit: 'kcal' | 'g' | 'ml' | 'mg'; max: number }[] = [
+  { key: 'calories', unit: 'kcal', max: 1000 }, { key: 'protein', unit: 'g', max: 100 }, { key: 'carbohydrates', unit: 'g', max: 100 },
+  { key: 'fat', unit: 'g', max: 100 }, { key: 'saturated_fat', unit: 'g', max: 100 }, { key: 'fiber', unit: 'g', max: 100 },
+  { key: 'sugar', unit: 'g', max: 100 }, { key: 'water', unit: 'ml', max: 100 }, { key: 'sodium', unit: 'mg', max: 100000 },
+  { key: 'potassium', unit: 'mg', max: 100000 }, { key: 'phosphorus', unit: 'mg', max: 100000 }, { key: 'calcium', unit: 'mg', max: 100000 },
+  { key: 'iron', unit: 'mg', max: 100000 }, { key: 'magnesium', unit: 'mg', max: 100000 }
+];
+export interface HdFoodItem {
+  id: number;
+  name: string; name_en: string | null; name_ar: string | null;
+  category: string; category_label?: string | null;
+  preparation: string | null; preparation_label?: string | null;
+  default_unit: string | null; default_unit_label?: string | null;
+  unit_grams: Record<string, number> | null;
+  portions?: { unit: string; unit_label?: string; grams: number }[];
+  nutrients_per_100g: Record<string, number | null> | null;
+  nutrients?: { key: string; label?: string; unit?: string; unit_label?: string; value: number | null }[];
+  is_local: boolean;
+  source: string | null; source_ref: string | null;
+  approval_status: 'draft' | 'approved' | 'archived'; approval_status_label?: string;
+  owner: 'hayai' | 'doctor'; owner_label?: string;
+  approved_at: string | null; updated_at: string | null; created_at?: string | null; archived_at?: string | null;
+  created_by_membership_id?: number | null;
+  copied_from_id: number | null; revision_of_id: number | null; replaced_by_id: number | null;
+  created_by: number | null; updated_by: number | null; approved_by: number | null;
+  editor_user_ids: number[];
+}
+export interface HdFoodItemBody {
+  name_en?: string | null; name_ar?: string | null; category?: string; preparation?: string | null; default_unit?: string | null;
+  unit_grams?: Record<string, number> | null; nutrients_per_100g?: Record<string, number | null> | null;
+  source?: string | null; source_ref?: string | null; is_local?: boolean;
+}
+
+// ---- D: tracking parameters (area hayai_doctors_content; a plain array, not paged)
+export const HD_TRACKING_UNITS = ['kg', 'g', 'cm', 'm', 'mmhg', 'mg_dl', 'mmol_l', 'bpm', 'breaths_min', 'celsius', 'percent', 'ml', 'l', 'kcal', 'steps', 'hours', 'minutes', 'iu', 'units', 'times'] as const;
+export interface HdTrackingDef {
+  id: number; key: string; name: string; name_en: string; name_ar: string;
+  unit: string; unit_label?: string; value_type: 'number' | 'integer';
+  min_value: number | null; max_value: number | null;
+  daily_aggregate: 'sum' | 'last' | 'average'; daily_aggregate_label?: string;
+  is_active: boolean; is_system: boolean; sort_order: number; updated_at: string | null;
+}
+export interface HdTrackingDefBody {
+  key?: string; unit?: string; name_en?: string; name_ar?: string; min_value?: number | null; max_value?: number | null;
+  value_type?: string; daily_aggregate?: string; is_active?: boolean; sort_order?: number;
+}
+
+// ---- E: doctor-assistant prompts and AI-chat modules
+export interface HdDoctorPrompt { key: string; text_en: string; text_ar: string; enabled: boolean; is_default?: boolean; customised?: boolean; }
+export interface HdDoctorAssistant {
+  care_specialty_id: number;
+  switch_on: boolean;
+  capability_on: boolean;
+  prompts: HdDoctorPrompt[];
+  default_keys: string[];
+  custom_key_prefix: string;
+  ai_chat_modules: { key: string; label: string }[];
+  ai_chat_modules_saved: string[] | null;
+  ai_modules_catalog: string[];
+}
+
+// ---- H: break-glass read of one doctor-AI answer (super admin only)
+export interface HdDoctorAiNote {
+  id: number; care_request_id: number; is_ai: boolean; label?: string; notice?: string | null; prompt_key?: string | null;
+  question: string | null; answer: string | null; language?: string | null;
+  sections?: { key: string; label?: string; source?: string; as_of?: string | null; cited?: boolean; cut?: boolean }[];
+  missing_information?: string[];
+  created_at: string | null;
+  care_membership_id: number | null; doctor_user_id: number | null; patient_id: number | null;
+  hidden_from_doctor: boolean; hidden_from_doctor_reason: 'access_withdrawn' | 'access_ended' | null;
+}
 
 // ---- C: HAYAI plan templates (area hayai_doctors_content)
 export const HD_PLAN_CATEGORIES = ['diabetes', 'kidney', 'heart', 'obesity', 'pregnancy', 'children', 'sports', 'other'] as const;
@@ -1327,6 +1410,42 @@ export class HayaiDoctorsService {
   }
   analyticsChatbot(query: HdQuery): Observable<HdAnalyticsBlock> { return this.api.get<HdAnalyticsBlock>(`${BASE}/analytics/chatbot`, clean(query)); }
   analyticsPlatform(query: HdQuery): Observable<HdAnalyticsBlock> { return this.api.get<HdAnalyticsBlock>(`${BASE}/analytics/platform`, clean(query)); }
+
+  // ---- P2 B: food items
+  foodItems(query: HdQuery): Observable<PagedResult<HdFoodItem>> { return this.api.getPaged<HdFoodItem>(`${BASE}/content/food-items`, clean(query)); }
+  foodItem(id: number): Observable<HdFoodItem> { return this.api.get<HdFoodItem>(`${BASE}/content/food-items/${id}`); }
+  createFoodItem(body: HdFoodItemBody): Observable<HdFoodItem> { return this.api.post<HdFoodItem>(`${BASE}/content/food-items`, body); }
+  /** An approved item answers with its draft revision: a new id. */
+  updateFoodItem(id: number, body: HdFoodItemBody): Observable<HdFoodItem> { return this.api.patch<HdFoodItem>(`${BASE}/content/food-items/${id}`, body); }
+  approveFoodItem(id: number): Observable<HdFoodItem> { return this.api.post<HdFoodItem>(`${BASE}/content/food-items/${id}/approve`); }
+  archiveFoodItem(id: number): Observable<HdFoodItem> { return this.api.post<HdFoodItem>(`${BASE}/content/food-items/${id}/archive`); }
+  copyFoodItem(id: number): Observable<HdFoodItem> { return this.api.post<HdFoodItem>(`${BASE}/content/food-items/${id}/copy`); }
+
+  // ---- P2 D: tracking parameters
+  trackingDefs(query: HdQuery): Observable<HdTrackingDef[]> {
+    return this.api.get<unknown>(`${BASE}/content/tracking-parameters`, clean(query)).pipe(map(v => listOf<HdTrackingDef>(v)));
+  }
+  createTrackingDef(body: HdTrackingDefBody): Observable<HdTrackingDef> { return this.api.post<HdTrackingDef>(`${BASE}/content/tracking-parameters`, body); }
+  updateTrackingDef(id: number, body: HdTrackingDefBody): Observable<HdTrackingDef> { return this.api.patch<HdTrackingDef>(`${BASE}/content/tracking-parameters/${id}`, body); }
+  activateTrackingDef(id: number): Observable<HdTrackingDef> { return this.api.post<HdTrackingDef>(`${BASE}/content/tracking-parameters/${id}/activate`); }
+  deactivateTrackingDef(id: number): Observable<HdTrackingDef> { return this.api.post<HdTrackingDef>(`${BASE}/content/tracking-parameters/${id}/deactivate`); }
+
+  // ---- P2 E: doctor assistant
+  doctorAssistant(specialtyId: number): Observable<HdDoctorAssistant> { return this.api.get<HdDoctorAssistant>(`${BASE}/specialties/${specialtyId}/doctor-assistant`); }
+  /** The whole ordered list; `enabled` is always sent (left out means on). */
+  saveDoctorPrompts(specialtyId: number, prompts: { key: string; text_en?: string; text_ar?: string; enabled: boolean }[]): Observable<HdDoctorAssistant> {
+    return this.api.put<HdDoctorAssistant>(`${BASE}/specialties/${specialtyId}/doctor-assistant/prompts`, { prompts });
+  }
+  resetDoctorPrompts(specialtyId: number): Observable<HdDoctorAssistant> { return this.api.post<HdDoctorAssistant>(`${BASE}/specialties/${specialtyId}/doctor-assistant/prompts/reset`); }
+  /** null = the specialty default, [] = none. */
+  saveAiChatModules(specialtyId: number, modules: string[] | null): Observable<HdAssistant> {
+    return this.api.put<HdAssistant>(`${BASE}/specialties/${specialtyId}/assistant`, { ai_chat_modules: modules });
+  }
+
+  // ---- P2 H: break-glass (a POST on purpose: the reason never goes in a URL)
+  breakGlass(noteId: number, reason: string): Observable<HdDoctorAiNote> {
+    return this.api.post<HdDoctorAiNote>(`${BASE}/doctor-ai-notes/${noteId}/break-glass`, { reason });
+  }
 }
 
 /** Drops empty filters; booleans go as 1 / 0, the way the API reads them. */

@@ -14,6 +14,9 @@ type Tab = 'draft' | 'approved' | 'archived' | 'all';
  * version: a form can list as approved v1 and draft v2 at once. Doctors'
  * own forms never appear here.
  */
+/** P2: seeded from the requirements; they do nothing until approved. */
+const NUTRITION_FORMS = ['nutrition_assessment', 'sports_nutrition_assessment', 'nutrition_weekly_checkin'];
+
 @Component({
   selector: 'app-hd-forms',
   standalone: true,
@@ -58,6 +61,17 @@ type Tab = 'draft' | 'approved' | 'archived' | 'all';
             @if (canManage()) { <a class="btn-primary" data-act="new-form" routerLink="/dashboard/hayai-doctors/forms/new">{{ 'hd.fm.add' | t }}</a> }
           </div>
         </div>
+        @if (waiting().length) {
+          <div class="notice warn" data-note="nutrition-waiting" style="margin:12px 20px 0">
+            <strong>{{ 'hd.fm.nutrition_waiting' | t }}</strong>
+            <span class="block">{{ 'hd.fm.nutrition_waiting_hint' | t }}</span>
+            <span class="chips" style="margin-top:6px">
+              @for (w of waiting(); track w.id) {
+                <a class="chip-btn" [attr.data-waiting-form]="w.key" [routerLink]="['/dashboard/hayai-doctors/forms', w.id]">{{ pick(w, 'title') || w.key }} · v{{ w.version }}</a>
+              }
+            </span>
+          </div>
+        }
         <div class="tabs">
           @for (t of tabs; track t) {
             <button type="button" class="tab" [attr.data-tab]="t" [class.active]="tab() === t" (click)="setTab(t)">{{ 'hd.pw.tab.' + t | t }}</button>
@@ -131,6 +145,9 @@ export class HdFormsPage extends HdPage {
   purpose = signal('');
   specialty = signal('');
 
+  /** P2: the seeded nutrition forms still waiting for the medical team. */
+  waiting = signal<HdFormTemplate[]>([]);
+
   constructor() {
     super();
     const qp = this.route.snapshot.queryParamMap;
@@ -143,6 +160,15 @@ export class HdFormsPage extends HdPage {
     this.page.set(Number(qp.get('page')) || 1);
     this.loadSpecs();
     this.load();
+    this.loadWaiting();
+  }
+
+  /** The list has no key filter: drafts, then the nutrition keys picked here. */
+  loadWaiting(): void {
+    this.svc.formTemplates({ status: 'draft', per_page: 50 }).subscribe({
+      next: r => this.waiting.set(r.items.filter(f => NUTRITION_FORMS.includes(f.key))),
+      error: () => this.waiting.set([])
+    });
   }
 
   load(): void {
@@ -176,7 +202,7 @@ export class HdFormsPage extends HdPage {
     const ok = await this.dialog.confirm({ title: 'hd.fm.approve_title', text: 'hd.fm.approve_text', confirmText: 'common.approve', params: { key: f.key, v: f.version } });
     if (!ok) return;
     this.svc.approveFormTemplate(f.id).subscribe({
-      next: () => { this.dialog.toast('success', 'hd.fm.done.approved'); this.load(); },
+      next: () => { this.dialog.toast('success', 'hd.fm.done.approved'); this.load(); this.loadWaiting(); },
       error: e => { this.fail(e); this.load(); }
     });
   }

@@ -141,7 +141,8 @@ const PATH_AREAS: [RegExp, AdminArea | typeof SUPER_ADMIN_ONLY][] = [
   // the rest of HAYAI Doctors is `hayai_doctors`.
   [/^hayai-doctors\/coordination(\/|$)/, 'hayai_doctors_coordination'],
   [/^hayai-doctors\/pathways(\/|$)/, 'hayai_doctors_content'],
-  [/^hayai-doctors\/(plan-templates|forms)(\/|$)/, 'hayai_doctors_content'],
+  [/^hayai-doctors\/(plan-templates|forms|food-items|tracking-parameters)(\/|$)/, 'hayai_doctors_content'],
+  [/^hayai-doctors\/break-glass(\/|$)/, SUPER_ADMIN_ONLY],
   [/^hayai-doctors\/support(\/|$)/, 'hayai_doctors_support'],
   [/^hayai-doctors(\/|$)/, 'hayai_doctors'],
   // `/admin/analytics/*` reads need `statistics.view`.

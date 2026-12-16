@@ -6,6 +6,8 @@ import { HdPage, OPTION_KEY, fieldErr, intOrNull, sameJson } from '../hd-shared'
 
 /** Package types that arrive with hospital integration (P5): a permission on them waits until then. */
 const LATER_PACKAGES = ['hospital_sponsored', 'insurance_sponsored', 'corporate'];
+/** P2: the fixed order the server saves day types in. */
+const DAY_VARIANTS = ['standard', 'workday', 'holiday', 'training', 'rest'];
 
 interface TaskForm { key: string; title: string; description: string; frequency: 'daily' | 'weekly'; weekdays: number[]; time_of_day: string; reminder: boolean; }
 interface PForm {
@@ -17,6 +19,7 @@ interface PForm {
   required_measurements: string[];
   default_tasks: TaskForm[];
   package_permissions: string[];
+  day_variants: string[];
 }
 
 /**
@@ -69,6 +72,20 @@ interface PForm {
               @if (err('review_frequency_days'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ 'hd.ps.review_hint' | t }}</span> }
             </div>
           </div>
+          @if (f.plan_type === 'nutrition' && d.choices.day_variants?.length) {
+            <div class="form-group" data-block="day-variants" style="margin-top:12px">
+              <label>{{ 'hd.ps.day_variants' | t }}</label>
+              <div class="chips">
+                @for (v of d.choices.day_variants; track v.key) {
+                  <label class="checkbox" style="margin:0 14px 0 0">
+                    <input type="checkbox" [attr.data-dv]="v.key" [disabled]="!canManage()" [checked]="f.day_variants.includes(v.key)" (change)="toggleVariant(v.key, $any($event.target).checked)" />
+                    {{ variantName(v.key, v.label) }}
+                  </label>
+                }
+              </div>
+              @if (err('day_variants'); as e) { <span class="field-error">{{ e | t }}</span> } @else { <span class="hint">{{ (f.day_variants.length ? 'hd.ps.day_variants_hint' : 'hd.ps.day_variants_none') | t }}</span> }
+            </div>
+          }
           <span class="hint block">{{ 'hd.ps.label_hint' | t }}</span>
         </div>
 
@@ -282,6 +299,16 @@ export class HdPlanSettingsPanel extends HdPage {
       p[k] = v;
     });
   }
+  /** P2: which day types a new nutrition plan starts with (none = standard only). */
+  toggleVariant(key: string, on: boolean): void {
+    this.edit(f => { f.day_variants = on ? [...new Set([...f.day_variants, key])] : f.day_variants.filter(x => x !== key); });
+  }
+  variantName(key: string, label?: string): string {
+    const k = 'hd.ps.dv.' + key;
+    const t = this.i18n.translate(k);
+    return t === k ? (label || key) : t;
+  }
+
   toggleRequired(key: string, on: boolean): void {
     const k = key.trim();
     if (!k) return;
@@ -354,7 +381,8 @@ function toForm(d: HdPlanSettings): PForm {
       key: t.key ?? '', title: t.title ?? '', description: t.description ?? '', frequency: t.frequency === 'weekly' ? 'weekly' : 'daily',
       weekdays: [...(t.weekdays ?? [])], time_of_day: (t.time_of_day ?? '').slice(0, 5), reminder: t.reminder !== false
     })),
-    package_permissions: [...(d.package_permissions ?? [])]
+    package_permissions: [...(d.package_permissions ?? [])],
+    day_variants: [...(d.day_variants ?? [])]
   };
 }
 
@@ -380,7 +408,8 @@ function toBody(f: PForm): HdPlanSettingsBody {
       if (t.time_of_day) out.time_of_day = t.time_of_day;
       return out;
     }),
-    package_permissions: [...f.package_permissions]
+    package_permissions: [...f.package_permissions],
+    day_variants: DAY_VARIANTS.filter(v => f.day_variants.includes(v))
   };
 }
 

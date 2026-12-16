@@ -129,8 +129,8 @@
                     <div class="three-col">
                       <div class="form-group">
                         <label>{{ 'hd.key' | t }} <span class="req">*</span></label>
-                        <input type="text" dir="ltr" class="mono-key" maxlength="48" data-f="q_key" [value]="q.key" (input)="set(i, 'key', $any($event.target).value)" />
-                        @if (err('fields.' + i + '.key'); as e) { <span class="field-error">{{ e | t }}</span> }
+                        <input type="text" dir="ltr" class="mono-key" maxlength="48" data-f="q_key" [readonly]="lockedKeys().has(q.key)" [value]="q.key" (input)="set(i, 'key', $any($event.target).value)" />
+                        @if (err('fields.' + i + '.key'); as e) { <span class="field-error">{{ e | t }}</span> } @else if (lockedKeys().has(q.key)) { <span class="hint" data-note="key-locked">{{ 'hd.fm.key_locked' | t }}</span> }
                       </div>
                       <div class="form-group">
                         <label>{{ 'common.type' | t }}</label>

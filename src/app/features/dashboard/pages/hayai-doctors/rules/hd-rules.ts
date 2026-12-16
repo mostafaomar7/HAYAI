@@ -286,7 +286,13 @@ export class HdRulesPage extends HdPage {
 
   resultText(v: unknown): string {
     if (v === null || v === undefined || v === '') return '—';
-    return typeof v === 'string' ? v : JSON.stringify(v);
+    if (typeof v === 'string') {
+      // Known results get a sentence (P2: `no_grant` = skipped, no consent).
+      const k = 'hd.rule.res.' + v;
+      const t = this.i18n.translate(k);
+      return t === k ? v : t;
+    }
+    return JSON.stringify(v);
   }
 }
 

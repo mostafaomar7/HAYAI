@@ -67,6 +67,15 @@ export class HdFormPage extends HdPage {
 
   readonly isNew = computed(() => this.id() === null);
   readonly readOnly = computed(() => !this.canManage() || this.tpl()?.approval_status === 'archived');
+  /**
+   * P2: the nutrition forms' question keys are read by the app and the progress
+   * charts (weight, height, waist…): the saved ones cannot be renamed.
+   */
+  readonly lockedKeys = computed(() => {
+    const t = this.tpl();
+    return t && ['nutrition_assessment', 'sports_nutrition_assessment', 'nutrition_weekly_checkin'].includes(t.key)
+      ? new Set((t.fields ?? []).map(f => f.key)) : new Set<string>();
+  });
   readonly fileTypes = computed(() => new Set((this.catalogue()?.types ?? []).filter(t => t.is_file).map(t => t.key)));
   readonly limits = computed(() => this.catalogue()?.limits ?? { fields: 60, options: 50, text_max_length: 5000 });
 

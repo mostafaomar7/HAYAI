@@ -223,3 +223,6 @@ tr.reversal td { background: #FFFBFB; }
 .pill-fn-pending { background: #FFFBEB; color: #B45309; }
 .pill-fn-approved { background: #EFF6FF; color: #1D4ED8; }
 .pill-fn-paid { background: #ECFDF5; color: #047857; }
+
+/* P2: a disabled approve (four eyes) must look disabled. */
+.btn-success:disabled, .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
