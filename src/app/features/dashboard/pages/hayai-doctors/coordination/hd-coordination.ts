@@ -74,6 +74,11 @@ export class HdCoordinationPage extends HdPage {
     this.page.set(Number(qp.get('page')) || 1);
     if (this.canSeeMembers()) this.svc.specialties().subscribe({ next: l => this.specialties.set(l ?? []), error: () => {} });
     this.load();
+    // From an overdue-reply notification: `?tab=late&open=<care_request_id>`.
+    const open = Number(qp.get('open'));
+    if (Number.isInteger(open) && open > 0) {
+      this.svc.request(open).subscribe({ next: r => { if (r) this.selected.set(r); }, error: () => {} });
+    }
   }
 
   private query(): Record<string, string | number | null> {

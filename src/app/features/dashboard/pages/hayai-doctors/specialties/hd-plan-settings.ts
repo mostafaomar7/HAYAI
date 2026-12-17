@@ -196,6 +196,7 @@ interface PForm {
               </label>
             }
           </div>
+          @if (onlyLater()) { <div class="notice warn" style="margin-top:10px" data-note="only-later">{{ 'hd.ps.only_later' | t }}</div> }
           @if (err('package_permissions'); as e) { <span class="field-error">{{ e | t }}</span> }
         </div>
       </fieldset>
@@ -268,6 +269,15 @@ export class HdPlanSettingsPanel extends HdPage {
   }
 
   later(key: string): boolean { return LATER_PACKAGES.includes(key); }
+  /**
+   * Saving only package types patients cannot buy yet (P5, or custom which
+   * only a doctor proposal creates) blocks every package on sale today:
+   * the server answers 409 PLAN_NOT_IN_PACKAGE for all of them.
+   */
+  onlyLater(): boolean {
+    const p = this.form()?.package_permissions ?? [];
+    return p.length > 0 && p.every(k => LATER_PACKAGES.includes(k) || k === 'custom');
+  }
 
   // ------------------------------------------------------------ editing
 

@@ -218,6 +218,14 @@ function hayaiDoctorsTarget(data?: SystemNotificationData | null, type?: string 
     const a = id('appointment_id');
     return '/dashboard/hayai-doctors/coordination?tab=appointments' + (a ? `&open=${a}` : '');
   }
+  if (kind === 'hayai_care_support_requested') {
+    const c = id('conversation_id');
+    return '/dashboard/hayai-doctors/support' + (c ? `/${c}` : '');
+  }
+  if (kind === 'hayai_care_reply_overdue') {
+    const r = id('care_request_id');
+    return '/dashboard/hayai-doctors/coordination?tab=late' + (r ? `&open=${r}` : '');
+  }
   return null;
 }
 

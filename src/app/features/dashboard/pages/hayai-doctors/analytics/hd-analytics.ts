@@ -12,6 +12,14 @@ const TABS: Tab[] = ['doctors', 'chatbot', 'platform'];
 /** The contract refuses a range longer than this. */
 const MAX_DAYS = 366;
 
+/** Metric shown → the server definition it is filed under. */
+const DEF_ALIAS: Record<string, string> = {
+  daily_active_users: 'active_user',
+  retention_day_7: 'retention',
+  retention_day_30: 'retention',
+  mrr: 'monthly_recurring_revenue',
+};
+
 type M = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /**
@@ -61,16 +69,16 @@ type M = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
               <thead>
                 <tr>
                   <th>{{ 'hd.ap.doctor' | t }}</th>
-                  <th>{{ 'hd.an.m.requests_received' | t }}</th>
-                  <th>{{ 'hd.an.m.requests_accepted' | t }}</th>
-                  <th [title]="'hd.an.tip.first_reply' | t">{{ 'hd.an.m.first_reply' | t }} ⓘ</th>
-                  <th [title]="'hd.an.tip.plan_prep' | t">{{ 'hd.an.m.plan_prep' | t }} ⓘ</th>
-                  <th [title]="'hd.an.tip.active_patients' | t">{{ 'hd.an.m.active_patients' | t }} ⓘ</th>
-                  <th>{{ 'hd.an.m.plans_published' | t }}</th>
-                  <th>{{ 'hd.an.m.overdue_requests' | t }}</th>
-                  <th>{{ 'hd.an.m.completed_follow_ups' | t }}</th>
-                  <th>{{ 'hd.an.m.satisfaction' | t }}</th>
-                  <th>{{ 'hd.an.m.continuation' | t }}</th>
+                  <th [title]="def('requests_received')">{{ 'hd.an.m.requests_received' | t }} ⓘ</th>
+                  <th [title]="def('requests_accepted')">{{ 'hd.an.m.requests_accepted' | t }} ⓘ</th>
+                  <th [title]="def('first_reply')">{{ 'hd.an.m.first_reply' | t }} ⓘ</th>
+                  <th [title]="def('plan_prep')">{{ 'hd.an.m.plan_prep' | t }} ⓘ</th>
+                  <th [title]="def('active_patients')">{{ 'hd.an.m.active_patients' | t }} ⓘ</th>
+                  <th [title]="def('plans_published')">{{ 'hd.an.m.plans_published' | t }} ⓘ</th>
+                  <th [title]="def('overdue_requests')">{{ 'hd.an.m.overdue_requests' | t }} ⓘ</th>
+                  <th [title]="def('completed_follow_ups')">{{ 'hd.an.m.completed_follow_ups' | t }} ⓘ</th>
+                  <th [title]="def('satisfaction')">{{ 'hd.an.m.satisfaction' | t }} ⓘ</th>
+                  <th [title]="def('continuation')">{{ 'hd.an.m.continuation' | t }} ⓘ</th>
                 </tr>
               </thead>
               <tbody>
@@ -121,15 +129,15 @@ type M = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
                       @if (k === 'unanswered_messages') { <span class="hint">{{ pctOr(m['unanswered_rate_percent']) }}</span> }
                     </div>
                   }
-                  <div class="tile" data-metric="conversation_satisfaction">
-                    <p class="tile-label">{{ 'hd.an.m.conversation_satisfaction' | t }}</p>
+                  <div class="tile" data-metric="conversation_satisfaction" [title]="def('conversation_satisfaction')">
+                    <p class="tile-label">{{ 'hd.an.m.conversation_satisfaction' | t }} <span class="tip">ⓘ</span></p>
                     <p class="tile-value">{{ stars(m['conversation_satisfaction']) }}</p>
                     <span class="hint">{{ 'hd.an.measured' | t : { n: m['conversation_satisfaction']?.count ?? 0 } }}</span>
                   </div>
                 </div>
               } @else {
                 <div class="tiles" data-block="platform">
-                  <div class="tile" data-metric="daily_active_users" [title]="def('active_user')">
+                  <div class="tile" data-metric="daily_active_users" [title]="def('daily_active_users')">
                     <p class="tile-label">{{ 'hd.an.m.daily_active_users' | t }} <span class="tip">ⓘ</span></p>
                     <p class="tile-value">{{ dec(m['daily_active_users']?.average) }}</p>
                     @if (m['daily_active_users']?.last_day; as d) { <span class="hint">{{ 'hd.an.last_day' | t : { date: d.date, n: d.count } }}</span> }
@@ -140,7 +148,7 @@ type M = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
                     @if (m['month_window_from']) { <span class="hint">{{ 'hd.an.since' | t : { date: m['month_window_from'] } }}</span> }
                   </div>
                   @for (k of ['day_7', 'day_30']; track k) {
-                    <div class="tile" [attr.data-metric]="'retention_' + k" [title]="def('retention')">
+                    <div class="tile" [attr.data-metric]="'retention_' + k" [title]="def('retention_' + k)">
                       <p class="tile-label">{{ 'hd.an.m.retention_' + k | t }} <span class="tip">ⓘ</span></p>
                       <p class="tile-value">{{ pctOr(m['retention']?.[k]?.rate_percent) }}</p>
                       <span class="hint">{{ 'hd.an.of_cohort' | t : { n: m['retention']?.[k]?.retained ?? 0, c: m['retention']?.[k]?.cohort ?? 0 } }}</span>
@@ -151,18 +159,18 @@ type M = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
                     <p class="tile-value">{{ pctOr(m['free_to_paid']?.rate_percent) }}</p>
                     <span class="hint">{{ 'hd.an.of_cohort' | t : { n: m['free_to_paid']?.converted ?? 0, c: m['free_to_paid']?.free_patients ?? 0 } }}</span>
                   </div>
-                  <div class="tile" data-metric="active_care_plans">
-                    <p class="tile-label">{{ 'hd.an.m.active_care_plans' | t }}</p>
+                  <div class="tile" data-metric="active_care_plans" [title]="def('active_care_plans')">
+                    <p class="tile-label">{{ 'hd.an.m.active_care_plans' | t }} <span class="tip">ⓘ</span></p>
                     <p class="tile-value">{{ num(m['active_care_plans']) }}</p>
                     <span class="hint">{{ 'hd.an.running_n' | t : { n: m['running_care_plans'] ?? 0 } }}</span>
                   </div>
-                  <div class="tile" data-metric="mrr" [title]="def('monthly_recurring_revenue')">
+                  <div class="tile" data-metric="mrr" [title]="def('mrr')">
                     <p class="tile-label">{{ 'hd.an.m.mrr' | t }} <span class="tip">ⓘ</span></p>
                     <p class="tile-value green">{{ money(m['monthly_recurring_revenue']?.amount_egp) }}</p>
                     <span class="hint">{{ 'hd.an.paid_packages' | t : { n: m['monthly_recurring_revenue']?.paid_packages ?? 0 } }}</span>
                   </div>
-                  <div class="tile" data-metric="ai_tokens">
-                    <p class="tile-label">{{ 'hd.an.m.ai_tokens' | t }}</p>
+                  <div class="tile" data-metric="ai_tokens" [title]="def('ai_tokens')">
+                    <p class="tile-label">{{ 'hd.an.m.ai_tokens' | t }} <span class="tip">ⓘ</span></p>
                     <p class="tile-value">{{ num(m['ai_tokens']?.total_tokens) }}</p>
                     <span class="hint">{{ usd(m['ai_tokens']?.cost_usd) }}</span>
                   </div>
@@ -271,7 +279,18 @@ export class HdAnalyticsPage extends HdPage {
   }
 
   metrics(): M { return (this.block()?.metrics ?? {}) as M; }
-  def(k: string): string { return this.block()?.metrics?.definitions?.[k] ?? ''; }
+  /**
+   * Our own wording first (en/ar, keyed by the metric we show), then the
+   * server definition. The server keys some definitions by concept, not by
+   * metric, so those go through DEF_ALIAS.
+   */
+  def(k: string): string {
+    const key = 'hd.an.def.' + k;
+    const own = this.i18n.translate(key);
+    if (own && own !== key) return own;
+    const defs = this.block()?.metrics?.definitions ?? {};
+    return defs[k] ?? defs[DEF_ALIAS[k] ?? ''] ?? '';
+  }
   defs(): [string, string][] { return Object.entries(this.block()?.metrics?.definitions ?? {}); }
   waiting(): [string, string][] { return Object.entries(this.block()?.metrics?.waiting ?? {}); }
 
