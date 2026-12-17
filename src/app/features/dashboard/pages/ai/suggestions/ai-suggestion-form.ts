@@ -22,13 +22,14 @@ interface Draft {
   slug: string;
   prompt: string;
   is_active: boolean;
+  needs_attachment: boolean;
 }
 
 /** Fields the form can pin an error to; anything else goes to the banner. */
-const FIELDS = new Set(['role', 'module_key', 'title_en', 'title_ar', 'slug', 'prompt', 'is_active']);
+const FIELDS = new Set(['role', 'module_key', 'title_en', 'title_ar', 'slug', 'prompt', 'is_active', 'needs_attachment']);
 
 const emptyDraft = (): Draft => ({
-  module_key: '', title_en: '', title_ar: '', slug: '', prompt: '', is_active: true
+  module_key: '', title_en: '', title_ar: '', slug: '', prompt: '', is_active: true, needs_attachment: false
 });
 
 /**
@@ -107,7 +108,8 @@ export class AiSuggestionForm {
           title_ar: s.title_ar ?? '',
           slug: s.slug ?? '',
           prompt: s.prompt ?? '',
-          is_active: s.is_active
+          is_active: s.is_active,
+          needs_attachment: !!s.needs_attachment
         });
         this.loading.set(false);
         this.loadModules(s.role);
@@ -181,7 +183,8 @@ export class AiSuggestionForm {
       title_ar: d.title_ar.trim(),
       slug: d.slug.trim() || null,
       prompt: d.prompt.trim() || null,
-      is_active: d.is_active
+      is_active: d.is_active,
+      ...(this.role() === 'patient' ? { needs_attachment: d.needs_attachment } : {})
     };
   }
 
@@ -195,6 +198,7 @@ export class AiSuggestionForm {
     if (next.slug !== (o.slug ?? null)) out.slug = next.slug;
     if (next.prompt !== (o.prompt ?? null)) out.prompt = next.prompt;
     if (next.is_active !== o.is_active) out.is_active = next.is_active;
+    if (next.needs_attachment !== undefined && next.needs_attachment !== !!o.needs_attachment) out.needs_attachment = next.needs_attachment;
     return out;
   }
 

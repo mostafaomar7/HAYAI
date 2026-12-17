@@ -101,6 +101,18 @@
           @if (errors()['prompt']) { <span class="field-error">{{ errors()['prompt'] | t }}</span> }
         </div>
 
+        @if (role() === 'patient') {
+          <div class="form-group top-gap" data-field="needs_attachment">
+            <label class="switch">
+              <input type="checkbox" [checked]="d.needs_attachment" [disabled]="!canManage()"
+                     (change)="set('needs_attachment', $any($event.target).checked)">
+              <span>📎 {{ 'ai.suggestions.needs_attachment' | t }}</span>
+            </label>
+            <span class="hint">{{ 'ai.suggestions.needs_attachment_hint' | t }}</span>
+            @if (errors()['needs_attachment']) { <span class="field-error">{{ errors()['needs_attachment'] | t }}</span> }
+          </div>
+        }
+
         @if (errors()['is_active']) { <span class="field-error">{{ errors()['is_active'] | t }}</span> }
       </div>
     </div>

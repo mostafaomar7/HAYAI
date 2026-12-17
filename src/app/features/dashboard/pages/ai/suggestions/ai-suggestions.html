@@ -123,6 +123,9 @@
                 <td class="num">{{ row.sort_order }}</td>
                 <td class="title-cell" [title]="otherTitle(row)">
                   <bdi>{{ row.title }}</bdi>
+                  @if (row.role === 'patient' && row.needs_attachment) {
+                    <span class="attach-chip" data-chip="needs-attachment" [title]="'ai.suggestions.needs_attachment_hint' | t">📎 {{ 'ai.suggestions.needs_attachment_short' | t }}</span>
+                  }
                   @if (!row.title_ar) { <span class="warn-chip">{{ 'ai.suggestions.no_arabic' | t }}</span> }
                 </td>
                 <td>

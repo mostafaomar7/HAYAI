@@ -29,6 +29,11 @@ export interface AiSuggestion {
   /** 1-based within the role; changed only by reorder. */
   sort_order: number;
   is_active: boolean;
+  /**
+   * Works only with a photo or file. The server hides it from patients in
+   * the anonymous review mode, who cannot attach. Patient questions only.
+   */
+  needs_attachment: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -56,6 +61,8 @@ export interface AiSuggestionPayload {
   /** `null` clears it. */
   prompt?: string | null;
   is_active?: boolean;
+  /** Patient questions only; never sent for the doctor app, which ignores it. */
+  needs_attachment?: boolean;
 }
 
 /** The server's own limits, mirrored so the form can stop a save early. */

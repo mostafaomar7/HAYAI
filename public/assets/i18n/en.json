@@ -6293,5 +6293,8 @@
   "hd.an.def.conversation_satisfaction": "Average rating patients gave the conversation (out of 5). The small number is how many ratings.",
   "hd.an.def.active_care_plans": "Care plans active right now. The line below counts those currently running (started and not finished).",
   "hd.an.def.ai_tokens": "AI tokens used during the period and what they cost in US dollars.",
-  "hd.ps.only_later": "Only package types that cannot be sold yet are selected. Saving this way blocks every package patients can buy today for this plan. Tick at least one current type."
+  "hd.ps.only_later": "Only package types that cannot be sold yet are selected. Saving this way blocks every package patients can buy today for this plan. Tick at least one current type.",
+  "ai.suggestions.needs_attachment": "Needs a photo or file",
+  "ai.suggestions.needs_attachment_short": "Photo or file",
+  "ai.suggestions.needs_attachment_hint": "Hidden from patients who chose the review without personal data, because they cannot attach files."
 }
