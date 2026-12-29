@@ -79,6 +79,7 @@
                       <button class="dropdown-item" (click)="goToActivity(i)">{{ 'activity.title' | t }}</button>
                       <button class="dropdown-item" *appCanManage (click)="resetPassword(i)">{{ 'users.reset_password.action' | t }}</button>
                       <button class="dropdown-item" *appCanManage (click)="changePlan(i.id)">{{ 'users.actions.change_plan' | t }}</button>
+                      <button class="dropdown-item" data-act="listings" (click)="openListings(i)">{{ 'listings.action' | t }}</button>
                                           <!-- Last in the menu, and separated: it is the one action with no undo. -->
                       <button class="dropdown-item danger" *appCanManage (click)="deleteAccount(i.id, i.name)">{{ 'users.delete_account.action' | t }}</button>
 </div>
@@ -98,3 +99,9 @@
     />
   </div>
 </div>
+
+@if (listingsOf(); as lo) {
+  @if (listingArea; as area) {
+    <app-provider-listings [area]="area" [providerId]="lo.id" [providerName]="lo.name" (closed)="listingsOf.set(null)" />
+  }
+}

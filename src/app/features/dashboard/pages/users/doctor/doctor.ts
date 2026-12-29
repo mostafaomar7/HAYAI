@@ -9,11 +9,12 @@ import { TPipe } from '../../../../../core/i18n/t.pipe';
 import { CanManageDirective } from '../../../../../shared/directives/can-manage.directive';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
 import { DoctorLocationsComponent } from './doctor-locations.component';
+import { ProviderListingsComponent } from '../../../../../shared/provider-listings/provider-listings.component';
 
 @Component({
   selector: 'app-doctor',
   standalone: true,
-  imports: [CommonModule, CanManageDirective, FormsModule, TPipe, PaginationComponent, DoctorLocationsComponent, RouterLink],
+  imports: [CommonModule, CanManageDirective, FormsModule, TPipe, PaginationComponent, DoctorLocationsComponent, RouterLink, ProviderListingsComponent],
   templateUrl: './doctor.html',
   styleUrl: './doctor.css'
 })

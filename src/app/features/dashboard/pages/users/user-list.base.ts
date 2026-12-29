@@ -18,6 +18,7 @@ import { forkJoin } from 'rxjs';
 import { ActivityIdType } from '../../../../core/services/activity.service';
 import { debounce } from '../../../../shared/utils/debounce.util';
 import { AdminAccessService } from '../../../../core/services/admin-access.service';
+import { LISTING_AREAS, ListingArea } from '../../../../core/services/provider-listings.service';
 
 /**
  * Which table each list's row id belongs to. The activity endpoint keys off
@@ -53,6 +54,19 @@ export abstract class UserListBase<T extends { id: number }> {
   protected i18n = inject(I18nService);
 
   loading = signal(true);
+
+  /** The provider whose listings in the patient app are open ("Remove listing"). */
+  listingsOf = signal<{ id: number; name: string | null } | null>(null);
+
+  /** The listings area for this page; null for patients and tourists. */
+  get listingArea(): ListingArea | null {
+    return (LISTING_AREAS as readonly string[]).includes(this.resource) ? (this.resource as ListingArea) : null;
+  }
+
+  openListings(row: { id: number; name?: string | null }) {
+    this.openActionMenuId = null;
+    this.listingsOf.set({ id: row.id, name: row.name ?? null });
+  }
   openActionMenuId: number | null = null;
   showFilter = false;
 

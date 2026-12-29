@@ -4,6 +4,7 @@ import { UserListBase } from '../user-list.base';
 import { ProviderItem, UserResource } from '../../../../../core/services/users.service';
 import { TPipe } from '../../../../../core/i18n/t.pipe';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
+import { ProviderListingsComponent } from '../../../../../shared/provider-listings/provider-listings.component';
 
 /**
  * Senior care homes.
@@ -20,7 +21,7 @@ import { PaginationComponent } from '../../../../../shared/ui/pagination.compone
 @Component({
   selector: 'app-senior-care',
   standalone: true,
-  imports: [CommonModule, TPipe, PaginationComponent],
+  imports: [CommonModule, TPipe, PaginationComponent, ProviderListingsComponent],
   templateUrl: './senior-care.html',
   styleUrl: './senior-care.css'
 })
