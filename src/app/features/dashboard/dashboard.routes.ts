@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { RECORD_LISTS } from '../../core/services/record-lists.service';
 import { OPTION_LISTS } from '../../core/services/option-lists.service';
 
@@ -411,6 +412,22 @@ export const DASHBOARD_ROUTES: Routes = [
     data: { title: 'menu.hd.pathways' },
     loadComponent: () => import('./pages/hayai-doctors/pathways/hd-pathways').then(m => m.HdPathwaysPage)
   },
+  // P3 J: the paths the backend puts in HAYAI Doctors staff notifications
+  // (`data.dashboard_path`, the feed link, the browser push), mapped onto
+  // this dashboard's pages. Before `support/:id`, which would swallow them.
+  { path: 'hayai-doctors/support/conversations', pathMatch: 'full', redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/dashboard/hayai-doctors/support'], { queryParams }) },
+  { path: 'hayai-doctors/support/conversations/:id', redirectTo: ({ params, queryParams }) => inject(Router).createUrlTree(['/dashboard/hayai-doctors/support', params['id']], { queryParams }) },
+  {
+    path: 'hayai-doctors/coordination/:panel',
+    redirectTo: ({ params, queryParams }) => {
+      const q: Record<string, string> = { ...queryParams };
+      const tab: Record<string, string> = { appointments: 'appointments', escalations: 'late', 'lab-critical-alerts': 'lab', 'safety-events': 'urgent', referrals: 'referrals', requests: 'all' };
+      // The appointments panel opens `open`; the late tab opens the request's drawer.
+      if (q['appointment_id']) { q['open'] = q['appointment_id']; delete q['appointment_id']; }
+      if (params['panel'] === 'escalations' && q['care_request_id']) { q['open'] = q['care_request_id']; delete q['care_request_id']; }
+      return inject(Router).createUrlTree(['/dashboard/hayai-doctors/coordination'], { queryParams: { ...q, tab: tab[params['panel']] ?? null } });
+    }
+  },
   {
     path: 'hayai-doctors/support',
     data: { title: 'menu.hd.support' },
@@ -493,6 +510,28 @@ export const DASHBOARD_ROUTES: Routes = [
     path: 'hayai-doctors/analytics',
     data: { title: 'menu.hd.analytics' },
     loadComponent: () => import('./pages/hayai-doctors/analytics/hd-analytics').then(m => m.HdAnalyticsPage)
+  },
+  // HAYAI Doctors phase 3 (2026-12-17). Report templates and the drug
+  // catalogue are `hayai_doctors_content`; reviews and handovers `hayai_doctors`.
+  {
+    path: 'hayai-doctors/report-templates',
+    data: { title: 'menu.hd.report_templates' },
+    loadComponent: () => import('./pages/hayai-doctors/content/hd-report-templates').then(m => m.HdReportTemplatesPage)
+  },
+  {
+    path: 'hayai-doctors/drugs',
+    data: { title: 'menu.hd.drugs' },
+    loadComponent: () => import('./pages/hayai-doctors/content/hd-drugs').then(m => m.HdDrugsPage)
+  },
+  {
+    path: 'hayai-doctors/reviews',
+    data: { title: 'menu.hd.reviews' },
+    loadComponent: () => import('./pages/hayai-doctors/reviews/hd-reviews').then(m => m.HdReviewsPage)
+  },
+  {
+    path: 'hayai-doctors/handovers',
+    data: { title: 'menu.hd.handovers' },
+    loadComponent: () => import('./pages/hayai-doctors/handovers/hd-handovers').then(m => m.HdHandoversPage)
   },
   {
     path: 'account-deletion-requests',

@@ -36,7 +36,10 @@ export type HdLookupList =
   | 'availability' | 'age_groups' | 'consultation_types'
   | 'eligible_user_types' | 'doctor_grades';
 
-export type HdLookups = Partial<Record<HdLookupList, HdLookup[]>> & Record<string, HdLookup[] | undefined>;
+export type HdLookups = Partial<Record<HdLookupList, HdLookup[]>> & Record<string, HdLookup[] | undefined> & {
+  /** P3 N: help text the server keeps for some fields (`break_glass_reason`). */
+  field_hints?: Record<string, { en?: string; ar?: string }>;
+};
 
 // -------------------------------------------------------------- specialties
 
@@ -164,7 +167,8 @@ export interface HdShift {
 
 export interface HdPrice {
   consultation_type: string;
-  amount: number;
+  /** A string on the wire (`"100"`). */
+  amount: number | string;
   currency?: string;
 }
 
@@ -269,7 +273,8 @@ export interface HdMembershipBody {
   role?: HdRole;
   display_title_en?: string | null;
   display_title_ar?: string | null;
-  prices?: { consultation_type: string; amount: number }[];
+  /** `amount` is a string on the wire (`"100"`). */
+  prices?: { consultation_type: string; amount: number | string }[];
 }
 
 export interface HdShiftWeek {
@@ -545,16 +550,244 @@ export interface HdEscalation {
 
 export interface HdSafetyEvent {
   id: number;
-  care_request_id: number;
+  /** P3: null for a severe side effect no doctor could receive (`source: "side_effect"`). */
+  care_request_id: number | null;
   care_membership_id: number | null;
   specialty: string | { key: string; name_en?: string; name_ar?: string } | null;
   risk_level: 'emergency' | 'high' | 'urgent' | string;
-  source: 'red_flag' | 'pathway' | string;
+  source: 'red_flag' | 'pathway' | 'side_effect' | string;
+  status_label?: string;
   status: 'open' | 'acknowledged' | 'resolved' | string;
   team_alerted: boolean | number | null;
   created_at: string | null;
   acknowledged_at: string | null;
   resolved_at: string | null;
+}
+
+// ------------------------------------------------------------ phase 3
+
+/** P3 counts: one shape everywhere, every known value present (0 when none). */
+export interface HdCountRow { total: number; [k: string]: string | number | null | undefined; }
+export interface HdCountGroup { total: number; [dim: string]: number | HdCountRow[] | undefined; }
+
+export type HdApproval = 'draft' | 'approved' | 'archived';
+
+export const HD_REPORT_TYPES = ['general', 'lab_review', 'file_review', 'medication_review'] as const;
+export const HD_SECTION_TYPES = ['text', 'list', 'table', 'next_steps', 'specialties'] as const;
+
+export interface HdReportSection {
+  key: string;
+  title?: string;
+  title_en: string;
+  title_ar: string;
+  type: string;
+  required: boolean;
+  columns?: string[] | null;
+}
+
+export interface HdReportTemplate {
+  id: number;
+  key: string;
+  version: number;
+  report_type: string;
+  report_type_label?: string;
+  title?: string;
+  title_en: string;
+  title_ar: string;
+  description?: string | null;
+  description_en: string | null;
+  description_ar: string | null;
+  specialty: { id: number; key: string; name: string } | null;
+  care_specialty_id: number | null;
+  sections: HdReportSection[];
+  approval_status: HdApproval;
+  approval_status_label?: string;
+  source: string | null;
+  source_ref: string | null;
+  created_by: number | null;
+  updated_by: number | null;
+  editor_user_ids?: number[];
+  approved_by: number | null;
+  approved_at: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type HdReportTemplateBody = Partial<{
+  key: string; care_specialty_id: number | null; report_type: string;
+  title_en: string; title_ar: string; description_en: string | null; description_ar: string | null;
+  source: string | null; source_ref: string | null; sections: HdReportSection[];
+}>;
+
+export interface HdReportRow {
+  id: number;
+  care_request_id: number;
+  patient_id: number;
+  care_membership_id: number | null;
+  type: string;
+  type_label?: string;
+  status: 'draft' | 'issued' | 'superseded' | string;
+  status_label?: string;
+  specialty: { id: number; key: string; name: string } | null;
+  template_key: string | null;
+  template_version: number | null;
+  corrects_id: number | null;
+  superseded_by_id: number | null;
+  issued_at: string | null;
+  superseded_at: string | null;
+  created_at: string;
+}
+
+export interface HdFileReviewRow {
+  id: number;
+  care_request_id: number;
+  patient_id: number;
+  care_membership_id: number | null;
+  care_specialty_id: number | null;
+  status: 'draft' | 'completed' | string;
+  status_label?: string;
+  has_report: boolean;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export type HdDrugKind = 'drug-ingredients' | 'drug-products' | 'drug-interactions';
+export const HD_DRUG_SEVERITIES = ['minor', 'moderate', 'major', 'contraindicated'] as const;
+
+export interface HdDrugRow {
+  id: number;
+  // ingredient
+  key?: string;
+  // ingredient / product
+  name_en?: string | null;
+  name_ar?: string | null;
+  name?: string | null;
+  // product
+  aliases?: string[];
+  form?: string | null;
+  ingredients?: { key: string; name: string | null; strength: string | null }[];
+  // interaction
+  ingredient_a_key?: string;
+  ingredient_b_key?: string;
+  ingredient_a?: { key: string; name: string | null } | null;
+  ingredient_b?: { key: string; name: string | null } | null;
+  severity?: string;
+  severity_label?: string;
+  text_en?: string | null;
+  text_ar?: string | null;
+  text?: string | null;
+  // shared
+  source: string | null;
+  source_ref: string | null;
+  approval_status: HdApproval;
+  approval_status_label?: string;
+  editor_user_ids?: number[];
+  created_by: number | null;
+  approved_by: number | null;
+  approved_at: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HdMedReviewSetting {
+  specialty: { id: number; key: string; name: string; name_en?: string; name_ar?: string };
+  can_authorise_medication_changes: boolean;
+}
+
+export interface HdLabAlert {
+  id: number;
+  care_request_id: number;
+  care_membership_id: number | null;
+  specialty: string | null;
+  request_status: string | null;
+  request_status_label?: string;
+  status: 'open' | 'escalated' | 'acknowledged' | 'retracted' | 'corrected' | string;
+  status_label?: string;
+  care_safety_event_id: number | null;
+  care_escalation_id: number | null;
+  created_at: string;
+  ack_due_at: string | null;
+  acknowledged_at: string | null;
+  escalated_at: string | null;
+  retracted_at: string | null;
+}
+
+export interface HdReferral {
+  id: number;
+  status: string;
+  status_label?: string;
+  priority: 'routine' | 'soon' | 'urgent' | string;
+  priority_label?: string;
+  patient: { id: number; name: string } | null;
+  from_specialty: { id: number; key: string; name: string } | null;
+  to_specialty: { id: number; key: string; name: string } | null;
+  referring_doctor_name: string | null;
+  from_care_request_id: number | null;
+  target_care_request_id: number | null;
+  target_link: string | null;
+  target_status: string | null;
+  routed_to_suggested: boolean | null;
+  requested_share_count: number;
+  accepted_share_count: number;
+  created_at: string;
+  expires_at: string | null;
+  answered_at: string | null;
+  closed_at: string | null;
+}
+
+export interface HdHandover {
+  id: number;
+  care_request_id: number;
+  specialty: { id: number; key: string; name: string } | null;
+  from_doctor: { membership_id: number; name: string } | null;
+  to_doctor: { membership_id: number; name: string } | null;
+  trigger: string;
+  trigger_label?: string;
+  status: 'waiting' | 'open' | 'closed' | 'cancelled' | string;
+  status_label?: string;
+  handed_over_at: string | null;
+  opened_at: string | null;
+  closed_at: string | null;
+  close_reason: string | null;
+  close_reason_label: string | null;
+  patient_id: number;
+  actor_user_id: number | null;
+  has_note: boolean;
+  note_until: string | null;
+  has_ai_draft: boolean;
+  consent_status: string;
+  consent_status_label?: string;
+  consent_expires_at: string | null;
+  consent_answered_at: string | null;
+  grants_listed: number;
+  grants_moved: number;
+  grants_refused: number;
+  grants_carried: number;
+}
+
+export interface HdLeadDoctor { membership_id: number; name: string; profile_image?: string | null }
+export interface HdLeadPhysician {
+  patient_id: number;
+  lead: { id: number; care_request_id: number; specialty: { id: number; key: string; name: string } | null; doctor: HdLeadDoctor; set_by: string; set_by_label?: string; since: string } | null;
+  team: { care_request_id: number; specialty: { id: number; key: string; name: string } | null; doctor: HdLeadDoctor; status: string; status_label?: string; since: string; role: 'lead' | 'member' | string; role_label?: string; is_lead: boolean }[];
+}
+
+export const HD_SNAPSHOT_TYPES = ['lab_review', 'file_review', 'medication_review', 'report', 'statement', 'prescription'] as const;
+export type HdSnapshotType = typeof HD_SNAPSHOT_TYPES[number];
+
+export interface HdSnapshot {
+  type: HdSnapshotType;
+  id: number;
+  care_request_id: number | null;
+  patient_id: number | null;
+  care_membership_id: number | null;
+  doctor_id: number | null;
+  membership_status: string | null;
+  membership_status_label?: string;
+  file_path: string | null;
+  record: Record<string, unknown> | null;
 }
 
 // ------------------------------------------------------------ phase 1C
@@ -619,7 +852,7 @@ export interface HdPlanSettings {
   package_permissions: string[];
   /** P2: the day types a new nutrition plan starts with; null = standard only. */
   day_variants?: string[] | null;
-  choices: { plan_types: { key: string; label: string }[]; package_types: { key: string; label_en: string; label_ar: string; label?: string }[]; day_variants?: { key: string; label: string }[] };
+  choices: { plan_types: { key: string; label: string }[]; package_types: { key: string; label_en: string; label_ar: string; label?: string; /** P3 K: false = no package of this type can exist yet (phase 5). */ creatable?: boolean }[]; day_variants?: { key: string; label: string }[] };
 }
 export type HdPlanSettingsBody = Partial<Pick<HdPlanSettings, 'plan_type' | 'label_en' | 'label_ar' | 'tracking_parameters' | 'required_measurements' | 'default_tasks' | 'review_frequency_days' | 'package_permissions' | 'day_variants'>>;
 
@@ -1445,6 +1678,72 @@ export class HayaiDoctorsService {
   // ---- P2 H: break-glass (a POST on purpose: the reason never goes in a URL)
   breakGlass(noteId: number, reason: string): Observable<HdDoctorAiNote> {
     return this.api.post<HdDoctorAiNote>(`${BASE}/doctor-ai-notes/${noteId}/break-glass`, { reason });
+  }
+
+  // ---- P3 B: report templates (a draft edits in place; an approved one answers 201 with a new version)
+  reportTemplates(query: HdQuery): Observable<PagedResult<HdReportTemplate>> { return this.api.getPaged<HdReportTemplate>(`${BASE}/content/report-templates`, clean(query)); }
+  reportTemplate(id: number): Observable<HdReportTemplate> { return this.api.get<HdReportTemplate>(`${BASE}/content/report-templates/${id}`); }
+  reportTemplateVersions(id: number): Observable<HdReportTemplate[]> {
+    return this.api.get<unknown>(`${BASE}/content/report-templates/${id}/versions`).pipe(map(listOf<HdReportTemplate>));
+  }
+  createReportTemplate(body: HdReportTemplateBody): Observable<HdReportTemplate> { return this.api.post<HdReportTemplate>(`${BASE}/content/report-templates`, body); }
+  updateReportTemplate(id: number, body: HdReportTemplateBody): Observable<{ status: number; data: HdReportTemplate; message: string }> {
+    return this.http.patch<{ data: HdReportTemplate; message?: string }>(`${this.api.baseUrl}${BASE}/content/report-templates/${id}`, body, { observe: 'response' })
+      .pipe(map(r => ({ status: r.status, data: r.body?.data as HdReportTemplate, message: r.body?.message ?? '' })));
+  }
+  approveReportTemplate(id: number): Observable<HdReportTemplate> { return this.api.post<HdReportTemplate>(`${BASE}/content/report-templates/${id}/approve`); }
+  archiveReportTemplate(id: number): Observable<HdReportTemplate> { return this.api.post<HdReportTemplate>(`${BASE}/content/report-templates/${id}/archive`); }
+
+  // ---- P3 C, G: report and file-review metadata (never their content)
+  reports(query: HdQuery): Observable<PagedResult<HdReportRow>> { return this.api.getPaged<HdReportRow>(`${BASE}/reports`, clean(query)); }
+  reportCounts(query: HdQuery): Observable<HdCountGroup> { return this.api.get<HdCountGroup>(`${BASE}/reports/counts`, clean(query)); }
+  fileReviews(query: HdQuery): Observable<PagedResult<HdFileReviewRow>> { return this.api.getPaged<HdFileReviewRow>(`${BASE}/file-reviews`, clean(query)); }
+  fileReviewCounts(query: HdQuery): Observable<HdCountGroup & { with_report?: number }> { return this.api.get<HdCountGroup & { with_report?: number }>(`${BASE}/file-reviews/counts`, clean(query)); }
+
+  // ---- P3 D: drug catalogue
+  drugs(kind: HdDrugKind, query: HdQuery): Observable<PagedResult<HdDrugRow>> { return this.api.getPaged<HdDrugRow>(`${BASE}/content/${kind}`, clean(query)); }
+  drug(kind: HdDrugKind, id: number): Observable<HdDrugRow> { return this.api.get<HdDrugRow>(`${BASE}/content/${kind}/${id}`); }
+  createDrug(kind: HdDrugKind, body: Record<string, unknown>): Observable<HdDrugRow> { return this.api.post<HdDrugRow>(`${BASE}/content/${kind}`, body); }
+  updateDrug(kind: HdDrugKind, id: number, body: Record<string, unknown>): Observable<HdDrugRow> { return this.api.patch<HdDrugRow>(`${BASE}/content/${kind}/${id}`, body); }
+  approveDrug(kind: HdDrugKind, id: number): Observable<HdDrugRow> { return this.api.post<HdDrugRow>(`${BASE}/content/${kind}/${id}/approve`); }
+  archiveDrug(kind: HdDrugKind, id: number): Observable<HdDrugRow> { return this.api.post<HdDrugRow>(`${BASE}/content/${kind}/${id}/archive`); }
+
+  // ---- P3 E: medication review
+  medReviewSettings(): Observable<HdMedReviewSetting[]> {
+    return this.api.get<unknown>(`${BASE}/medication-review/settings`).pipe(map(listOf<HdMedReviewSetting>));
+  }
+  setMedReviewSetting(specialtyId: number, on: boolean): Observable<HdMedReviewSetting> {
+    return this.api.put<HdMedReviewSetting>(`${BASE}/medication-review/settings/${specialtyId}`, { can_authorise_medication_changes: on });
+  }
+  medReviewCounts(): Observable<Record<string, HdCountGroup & Record<string, unknown>>> {
+    return this.api.get<Record<string, HdCountGroup & Record<string, unknown>>>(`${BASE}/medication-review/counts`);
+  }
+
+  // ---- P3 F: coordination
+  labAlerts(query: HdQuery): Observable<PagedResult<HdLabAlert>> { return this.api.getPaged<HdLabAlert>(`${BASE}/coordination/lab-critical-alerts`, clean(query)); }
+  referrals(query: HdQuery): Observable<PagedResult<HdReferral>> { return this.api.getPaged<HdReferral>(`${BASE}/coordination/referrals`, clean(query)); }
+  closeSafetyEvent(id: number, note: string): Observable<HdSafetyEvent> {
+    return this.api.post<HdSafetyEvent>(`${BASE}/coordination/safety-events/${id}/close`, { note });
+  }
+
+  // ---- P3 H: handovers and the lead physician
+  handovers(query: HdQuery): Observable<PagedResult<HdHandover>> { return this.api.getPaged<HdHandover>(`${BASE}/handovers`, clean(query)); }
+  handover(id: number): Observable<HdHandover> { return this.api.get<HdHandover>(`${BASE}/handovers/${id}`); }
+  medicalHandover(requestId: number, body: { membership_id: number; reason?: string | null }): Observable<{ care_request: { id: number; status: string; care_specialty_id: number; care_membership_id: number }; handover: HdHandover | null }> {
+    return this.api.post(`${BASE}/requests/${requestId}/medical-handover`, body);
+  }
+  leadPhysician(patientId: number): Observable<HdLeadPhysician> { return this.api.get<HdLeadPhysician>(`${BASE}/patients/${patientId}/lead-physician`); }
+  setLeadPhysician(patientId: number, careRequestId: number | null): Observable<HdLeadPhysician> {
+    return this.api.put<HdLeadPhysician>(`${BASE}/patients/${patientId}/lead-physician`, { care_request_id: careRequestId });
+  }
+
+  // ---- P3 L/M: snapshot break-glass (a POST on purpose: the reason never goes in a URL)
+  snapshotBreakGlass(type: HdSnapshotType, id: number, reason: string): Observable<HdSnapshot> {
+    return this.api.post<HdSnapshot>(`${BASE}/snapshots/${type}/${id}/break-glass`, { reason });
+  }
+  /** The report PDF or the prescription file, as a blob. Never cached. */
+  snapshotFile(type: 'report' | 'prescription', id: number, reason: string, download = false): Observable<Blob> {
+    return this.http.post(`${this.api.baseUrl}${BASE}/snapshots/${type}/${id}/break-glass/file`, download ? { reason, download: true } : { reason }, { responseType: 'blob' });
   }
 }
 

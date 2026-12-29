@@ -3,15 +3,20 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TPipe } from '../../../../../core/i18n/t.pipe';
 import { AdminArea } from '../../../../../core/services/admin-access.service';
-import { HdCoordinationRequest, HdLookup, HdMembership, HdSpecialty, hdErrorCode, hdFieldErrors } from '../../../../../core/services/hayai-doctors.service';
+import { HdCoordinationRequest, HdHandover, HdLookup, HdMembership, HdSpecialty, hdErrorCode, hdFieldErrors } from '../../../../../core/services/hayai-doctors.service';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
 import { HdPage, textOrNull } from '../hd-shared';
 import { HdAppointmentsPanel } from './hd-appointments';
 import { HdEscalationsPanel, HdSafetyEventsPanel } from './hd-escalations';
+import { HdLabAlertsPanel, HdReferralsPanel } from './hd-p3-panels';
+import { HdLeadPhysicianCard } from '../handovers/hd-lead-physician';
 
-type Tab = 'open' | 'unassigned' | 'waiting' | 'closed' | 'all' | 'appointments' | 'late' | 'urgent';
+type Tab = 'open' | 'unassigned' | 'waiting' | 'closed' | 'all' | 'appointments' | 'late' | 'urgent' | 'lab' | 'referrals';
 /** Tabs that are their own lists (phase 1B), not filters of the request queue. */
-const PANEL_TABS: Tab[] = ['appointments', 'late', 'urgent'];
+const PANEL_TABS: Tab[] = ['appointments', 'late', 'urgent', 'lab', 'referrals'];
+
+/** Where the transfer dialog sends the request: a plain transfer, or a medical handover (P3 H). */
+type MoveKind = 'transfer' | 'handover';
 
 /**
  * The request queue across teams. Rows are metadata only — who, which
@@ -21,7 +26,7 @@ const PANEL_TABS: Tab[] = ['appointments', 'late', 'urgent'];
 @Component({
   selector: 'app-hd-coordination',
   standalone: true,
-  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdAppointmentsPanel, HdEscalationsPanel, HdSafetyEventsPanel],
+  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdAppointmentsPanel, HdEscalationsPanel, HdSafetyEventsPanel, HdLabAlertsPanel, HdReferralsPanel, HdLeadPhysicianCard],
   templateUrl: './hd-coordination.html',
   styleUrls: ['../../website/shared/website.shared.css', '../hd.css']
 })
@@ -30,7 +35,7 @@ export class HdCoordinationPage extends HdPage {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
-  readonly tabs: Tab[] = ['open', 'unassigned', 'waiting', 'closed', 'all', 'appointments', 'late', 'urgent'];
+  readonly tabs: Tab[] = ['open', 'unassigned', 'waiting', 'closed', 'all', 'appointments', 'late', 'urgent', 'lab', 'referrals'];
   readonly isPanel = computed(() => PANEL_TABS.includes(this.tab()));
   /** "Waiting" has no server filter: a bigger page of open requests, narrowed here. */
   readonly perPage = 20;
@@ -63,6 +68,12 @@ export class HdCoordinationPage extends HdPage {
   tReason = signal('');
   tSaving = signal(false);
   tError = signal<string | null>(null);
+  moveKind = signal<MoveKind>('transfer');
+  /** After a medical handover: the handover row, or null when the server built none. */
+  handoverDone = signal<{ handover: HdHandover | null } | null>(null);
+  /** Rows to highlight, from a staff notification (lists without an id filter). */
+  labHighlight = signal<number | null>(null);
+  safetyHighlight = signal<number | null>(null);
 
   constructor() {
     super();
@@ -74,9 +85,13 @@ export class HdCoordinationPage extends HdPage {
     this.page.set(Number(qp.get('page')) || 1);
     if (this.canSeeMembers()) this.svc.specialties().subscribe({ next: l => this.specialties.set(l ?? []), error: () => {} });
     this.load();
+    const hl = (k: string) => { const n = Number(qp.get(k)); return Number.isInteger(n) && n > 0 ? n : null; };
+    this.labHighlight.set(hl('lab_critical_alert_id'));
+    this.safetyHighlight.set(hl('safety_event_id'));
     // From an overdue-reply notification: `?tab=late&open=<care_request_id>`.
+    // On the appointments tab `open` is an appointment id: that panel reads it.
     const open = Number(qp.get('open'));
-    if (Number.isInteger(open) && open > 0) {
+    if (this.tab() !== 'appointments' && Number.isInteger(open) && open > 0) {
       this.svc.request(open).subscribe({ next: r => { if (r) this.selected.set(r); }, error: () => {} });
     }
   }
@@ -117,7 +132,16 @@ export class HdCoordinationPage extends HdPage {
     this.load();
   }
 
-  setTab(t: Tab): void { this.tab.set(t); this.page.set(1); this.sync(); }
+  setTab(t: Tab): void { this.tab.set(t); this.page.set(1); this.labHighlight.set(null); this.safetyHighlight.set(null); this.sync(); }
+
+  /** From a panel row: open that request's drawer. */
+  openRequestId(id: number | null | undefined): void {
+    if (!id) return;
+    this.svc.request(id).subscribe({ next: r => { if (r) this.selected.set(r); }, error: e => this.fail(e) });
+  }
+
+  /** A lab alert's escalation lives in the "late" list. */
+  openEscalationsFor(_requestId: number): void { this.setTab('late'); }
   setSpecialty(v: string): void { this.specialtyId.set(v); this.page.set(1); this.sync(); }
   clearMember(): void { this.membershipId.set(''); this.page.set(1); this.sync(); }
   goToPage(p: number): void { this.page.set(p); this.sync(); }
@@ -155,9 +179,11 @@ export class HdCoordinationPage extends HdPage {
 
   // ---------------------------------------------------------- transfer
 
-  openTransfer(): void {
+  openTransfer(kind: MoveKind = 'transfer'): void {
     const r = this.selected();
     if (!r) return;
+    this.moveKind.set(kind);
+    this.handoverDone.set(null);
     this.tTarget.set(''); this.tReason.set(''); this.tError.set(null);
     this.transferring.set(true);
     this.candidatesLoading.set(true);
@@ -183,7 +209,9 @@ export class HdCoordinationPage extends HdPage {
     if (!this.tTarget()) { this.tError.set('hd.co.err.pick_member'); return; }
     this.tSaving.set(true);
     this.tError.set(null);
-    this.svc.transfer(r.id, { membership_id: Number(this.tTarget()), reason: textOrNull(this.tReason()) }).subscribe({
+    const body = { membership_id: Number(this.tTarget()), reason: textOrNull(this.tReason()) };
+    if (this.moveKind() === 'handover') { this.submitHandover(r, body); return; }
+    this.svc.transfer(r.id, body).subscribe({
       next: row => {
         this.tSaving.set(false);
         this.transferring.set(false);
@@ -199,6 +227,28 @@ export class HdCoordinationPage extends HdPage {
       }
     });
   }
+
+  private submitHandover(r: HdCoordinationRequest, body: { membership_id: number; reason: string | null }): void {
+    this.svc.medicalHandover(r.id, body).subscribe({
+      next: res => {
+        this.tSaving.set(false);
+        this.handoverDone.set({ handover: res?.handover ?? null });
+        this.dialog.toast('success', res?.handover ? 'hd.ho.done' : 'hd.ho.done_none');
+        // The single read brings the new holder and the assignment history.
+        this.svc.request(r.id).subscribe({ next: full => { if (full) this.replace(full); }, error: () => {} });
+        this.load();
+      },
+      error: e => {
+        this.tSaving.set(false);
+        const code = hdErrorCode(e);
+        if (code === 'TRANSFER_TARGET_INVALID' || code === 'HANDOVER_REQUEST_NOT_ACTIVE') { this.tError.set('hd.code.' + code); return; }
+        const fe = hdFieldErrors(e);
+        this.tError.set(fe ? Object.values(fe)[0] : this.errorText(e));
+      }
+    });
+  }
+
+  closeMove(): void { this.transferring.set(false); this.handoverDone.set(null); }
 
   async reject(): Promise<void> {
     const r = this.selected();

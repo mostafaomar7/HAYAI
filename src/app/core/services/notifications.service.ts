@@ -226,7 +226,43 @@ function hayaiDoctorsTarget(data?: SystemNotificationData | null, type?: string 
     const r = id('care_request_id');
     return '/dashboard/hayai-doctors/coordination?tab=late' + (r ? `&open=${r}` : '');
   }
+  // P3 J: the lab alerts and safety events lists have no id filter; the id highlights the row.
+  if (kind === 'hayai_care_lab_critical_unacknowledged' || kind === 'hayai_care_lab_critical_withdrawn') {
+    const a = id('lab_critical_alert_id');
+    return '/dashboard/hayai-doctors/coordination?tab=lab' + (a ? `&lab_critical_alert_id=${a}` : '');
+  }
+  if (kind === 'hayai_care_side_effect_unrouted') {
+    const e = id('safety_event_id');
+    return '/dashboard/hayai-doctors/coordination?tab=urgent' + (e ? `&safety_event_id=${e}` : '');
+  }
+  // Any other HAYAI Doctors staff alert (the break-glass one included): its own path, routed
+  // by the dashboard, or the HAYAI Doctors home.
+  if (kind.startsWith('hayai_care_') || data?.['module'] === 'hayai_doctors') {
+    const p = data?.dashboard_path;
+    return typeof p === 'string' && p.startsWith('/dashboard/hayai-doctors') ? p : '/dashboard/hayai-doctors';
+  }
   return null;
+}
+
+/**
+ * P3 J: a HAYAI Doctors staff alert names the area permission it was routed by
+ * (`<area>.view`, null = super admins). Hide what this admin cannot open.
+ * Alerts of other modules are left to the server.
+ */
+export function hdNotificationVisible(
+  n: Pick<SystemNotification, 'type' | 'data'>,
+  can: (area: string, level: 'view' | 'manage') => boolean,
+  isSuperAdmin: boolean
+): boolean {
+  const d = n.data;
+  if (!(d?.['module'] === 'hayai_doctors' || n.type?.startsWith('hayai_care_'))) return true;
+  if (isSuperAdmin) return true;
+  if (!d || !('permission' in d)) return true;
+  const p = d.permission;
+  if (p === null) return false;
+  if (typeof p !== 'string') return true;
+  const [area, level] = p.split('.');
+  return can(area, level === 'manage' ? 'manage' : 'view');
 }
 
 /** API segments that have a dashboard screen of their own, not an account. */

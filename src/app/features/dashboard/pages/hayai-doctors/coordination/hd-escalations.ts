@@ -1,8 +1,8 @@
-import { Component, effect, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TPipe } from '../../../../../core/i18n/t.pipe';
 import { AdminArea } from '../../../../../core/services/admin-access.service';
-import { HdEscalation, HdSafetyEvent } from '../../../../../core/services/hayai-doctors.service';
+import { HdEscalation, HdSafetyEvent, hdErrorCode } from '../../../../../core/services/hayai-doctors.service';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
 import { HdPage } from '../hd-shared';
 
@@ -141,7 +141,7 @@ export class HdEscalationsPanel extends HdPage {
           @for (s of ['open', 'acknowledged', 'resolved']; track s) { <option [value]="s" [selected]="status() === s">{{ 'hd.se.st.' + s | t }}</option> }
         </select>
       </label>
-      <span class="hint" style="align-self:center">{{ 'hd.se.read_only' | t }}</span>
+      <span class="hint" style="align-self:center">{{ (canClose() ? 'hd.se.close_hint' : 'hd.se.read_only') | t }}</span>
     </div>
     <div class="table-responsive">
       <table class="data-table">
@@ -154,17 +154,23 @@ export class HdEscalationsPanel extends HdPage {
             <th>{{ 'common.status' | t }}</th>
             <th>{{ 'hd.se.team_alerted' | t }}</th>
             <th>{{ 'hd.se.created' | t }}</th>
+            @if (canClose()) { <th></th> }
           </tr>
         </thead>
         <tbody>
           @if (loading()) {
-            <tr><td colspan="7" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+            <tr><td [attr.colspan]="cols()" class="table-hint">{{ 'common.loading' | t }}</td></tr>
           } @else if (failed()) {
-            <tr><td colspan="7" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+            <tr><td [attr.colspan]="cols()" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
           } @else {
             @for (x of items(); track x.id) {
-              <tr [attr.data-se]="x.id">
-                <td class="num">#{{ x.care_request_id }}@if (x.care_membership_id) { <span class="sub">{{ 'hd.esc.member' | t : { id: x.care_membership_id } }}</span> }</td>
+              <tr [attr.data-se]="x.id" [class.highlight]="x.id === highlight()" [class.closed-row]="x.status === 'resolved'">
+                <td class="num">
+                  @if (x.care_request_id) {
+                    <button type="button" class="link-btn" data-act="open-request" (click)="openRequest.emit(x.care_request_id)">#{{ x.care_request_id }}</button>
+                  } @else { <span class="sub" data-no-request>{{ 'hd.se.no_request' | t }}</span> }
+                  @if (x.care_membership_id) { <span class="sub">{{ 'hd.esc.member' | t : { id: x.care_membership_id } }}</span> }
+                </td>
                 <td><span class="pill" [ngClass]="'pill-' + x.risk_level">{{ 'hd.se.risk.' + x.risk_level | t }}</span></td>
                 <td>{{ 'hd.se.src.' + x.source | t }}</td>
                 <td>{{ specNameByKey(x.specialty) }}</td>
@@ -175,8 +181,11 @@ export class HdEscalationsPanel extends HdPage {
                 </td>
                 <td>{{ (x.team_alerted ? 'common.yes' : 'common.no') | t }}</td>
                 <td class="nowrap"><bdi dir="ltr">{{ when(x.created_at) }}</bdi></td>
+                @if (canClose()) {
+                  <td>@if (x.status !== 'resolved') { <button type="button" class="btn-secondary btn-sm" data-act="close-alert" [disabled]="busy() === x.id" (click)="close(x)">{{ 'hd.se.close' | t }}</button> }</td>
+                }
               </tr>
-            } @empty { <tr><td colspan="7" class="table-hint">{{ 'hd.se.empty' | t }}</td></tr> }
+            } @empty { <tr><td [attr.colspan]="cols()" class="table-hint">{{ 'hd.se.empty' | t }}</td></tr> }
           }
         </tbody>
       </table>
@@ -188,6 +197,9 @@ export class HdEscalationsPanel extends HdPage {
 export class HdSafetyEventsPanel extends HdPage {
   protected override area: AdminArea = 'hayai_doctors_coordination';
   readonly specialtyId = input('');
+  /** From the `hayai_care_side_effect_unrouted` notification: the list has no id filter. */
+  readonly highlight = input<number | null>(null);
+  readonly openRequest = output<number>();
   readonly perPage = 20;
 
   loading = signal(true);
@@ -196,12 +208,44 @@ export class HdSafetyEventsPanel extends HdPage {
   total = signal(0);
   page = signal(1);
   status = signal('open');
+  busy = signal<number | null>(null);
+  /** P3 N: "Close alert" is coordination.manage, or a super admin. */
+  readonly canClose = computed(() => this.access.isSuperAdmin() || this.access.can('hayai_doctors_coordination', 'manage'));
+  readonly cols = computed(() => this.canClose() ? 8 : 7);
 
   constructor() {
     super();
     this.loadSpecs();
     // Runs once at start, then again whenever the page's specialty filter changes.
-    effect(() => { this.specialtyId(); untracked(() => { this.page.set(1); this.load(); }); });
+    effect(() => {
+      const hl = this.highlight();
+      this.specialtyId();
+      untracked(() => { if (hl) this.status.set(''); this.page.set(1); this.load(); });
+    });
+  }
+
+  async close(x: HdSafetyEvent): Promise<void> {
+    const note = await this.dialog.prompt({
+      title: 'hd.se.close_title', text: 'hd.se.close_help', inputType: 'textarea', confirmText: 'hd.se.close',
+      required: true, minLength: 3, minLengthText: 'hd.se.close_min', maxLength: 300
+    });
+    if (note === null) return;
+    this.busy.set(x.id);
+    this.svc.closeSafetyEvent(x.id, note.trim()).subscribe({
+      next: row => {
+        this.busy.set(null);
+        this.items.update(l => l.map(y => y.id === x.id ? (row?.id ? row : { ...y, status: 'resolved' }) : y));
+        this.dialog.toast('success', 'hd.se.closed_done');
+      },
+      error: e => {
+        this.busy.set(null);
+        const code = hdErrorCode(e);
+        const status = (e as { status?: number })?.status;
+        // Resolved meanwhile, or gone: the list is out of date.
+        if (code === 'SAFETY_EVENT_CLOSED' || status === 404) this.load();
+        this.fail(e);
+      }
+    });
   }
 
   load(): void {

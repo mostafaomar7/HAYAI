@@ -28,6 +28,8 @@ import { HdPackagesPage } from '../packages/hd-packages';
 type Tab = 'general' | 'eligibility' | 'capabilities' | 'placements' | 'assistant' | 'timeline' | 'plans' | 'ratings' | 'medical_updates' | 'packages' | 'teams' | 'invitations';
 
 /** The four capabilities that change what the apps can do from phase 1B (help text on the switch). */
+/** P3: what each existing switch also turns off in the phase-3 tools. */
+const CAP_USES = ['reports', 'medical_file_access', 'requests', 'realtime_chat', 'team_management'];
 const CAP_HELP = ['realtime_chat', 'smart_chatbot', 'scheduled_messages', 'follow_up_management'];
 
 const TEXT_FIELDS = [
@@ -75,6 +77,7 @@ export class HdSpecialtyPage extends HdPage {
   readonly switches = HD_SWITCHES;
   readonly textFields = TEXT_FIELDS;
   readonly capHelp = CAP_HELP;
+  readonly capUses = CAP_USES;
   readonly tabs: Tab[] = ['general', 'eligibility', 'capabilities', 'placements', 'assistant', 'timeline', 'plans', 'ratings', 'medical_updates', 'packages', 'teams', 'invitations'];
 
   /** The `smart_chatbot` capability as saved: off means no assistant whatever part A says. */

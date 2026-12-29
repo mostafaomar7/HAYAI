@@ -9,13 +9,15 @@ import {
   NotificationsService,
   NotificationCategory,
   SystemNotification,
-  notificationTarget
+  notificationTarget,
+  hdNotificationVisible
 } from '../../services/notifications.service';
 import { I18nService } from '../../i18n/i18n.service';
 import { TPipe } from '../../i18n/t.pipe';
 import { LayoutService } from '../../layouts/layout.service';
 import { PushService } from '../../services/push.service';
 import { DialogService } from '../../services/dialog.service';
+import { AdminAccessService, AdminArea } from '../../services/admin-access.service';
 
 @Component({
   selector: 'app-navbar',
@@ -32,6 +34,7 @@ export class NavbarComponent {
   layout = inject(LayoutService);
   private titleService = inject(Title);
   private dialog = inject(DialogService);
+  private access = inject(AdminAccessService);
   push = inject(PushService);
 
   /** i18n key of the page being viewed — see `data.title` in the route table. */
@@ -140,7 +143,12 @@ export class NavbarComponent {
   loadFeed() {
     this.loadingFeed.set(true);
     this.notifs.list({ category: this.activeTab }).subscribe({
-      next: r => { this.notifications.set(r.items); this.loadingFeed.set(false); },
+      // A HAYAI Doctors alert this admin cannot open is hidden (P3 J).
+      next: r => {
+        const can = (a: string, l: 'view' | 'manage') => this.access.can(a as AdminArea, l);
+        this.notifications.set(r.items.filter(n => hdNotificationVisible(n, can, this.access.isSuperAdmin())));
+        this.loadingFeed.set(false);
+      },
       error: () => this.loadingFeed.set(false)
     });
   }

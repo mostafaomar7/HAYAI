@@ -111,7 +111,8 @@ export class HdPackagesPage extends HdPage {
       });
     });
     // From the `hayai_care_custom_package_proposed` notification.
-    const open = Number(qp.get('open'));
+    // `open` from our links, `package_id` from the staff notification path (P3 J).
+    const open = Number(qp.get('open') || qp.get('package_id'));
     if (open) this.svc.package(open).subscribe({ next: p => this.open(p), error: e => this.fail(e) });
   }
 

@@ -33,7 +33,11 @@
     } @else if (tab() === 'late') {
       <app-hd-escalations [specialtyId]="specialtyId()" />
     } @else if (tab() === 'urgent') {
-      <app-hd-safety-events [specialtyId]="specialtyId()" />
+      <app-hd-safety-events [specialtyId]="specialtyId()" [highlight]="safetyHighlight()" (openRequest)="openRequestId($event)" />
+    } @else if (tab() === 'lab') {
+      <app-hd-lab-alerts [specialtyId]="specialtyId()" [highlight]="labHighlight()" (openRequest)="openRequestId($event)" (openEscalation)="openEscalationsFor($event)" />
+    } @else if (tab() === 'referrals') {
+      <app-hd-referrals [specialtyId]="specialtyId()" (openRequest)="openRequestId($event)" />
     } @else {
     <div class="table-responsive">
       <table class="data-table">
@@ -128,9 +132,13 @@
           </tbody>
         </table>
       </div>
+      @if (r.patient && canSeeMembers()) {
+        <div class="section"><app-hd-lead-physician [patientId]="r.patient.id" /></div>
+      }
       @if (canManage() && isOpen(r)) {
         <div class="section action-bar">
           <button class="btn-primary" data-act="transfer" (click)="openTransfer()">{{ 'hd.co.transfer' | t }}</button>
+          @if (r.holder && r.accepted_at) { <button class="btn-secondary" data-act="medical-handover" (click)="openTransfer('handover')">{{ 'hd.ho.action' | t }}</button> }
           <button class="btn-danger" data-act="reject-request" (click)="reject()">{{ 'common.reject' | t }}</button>
         </div>
       }
@@ -139,14 +147,29 @@
 }
 
 @if (transferring()) {
-  <div class="modal-backdrop" style="z-index:1100" (click)="transferring.set(false)">
-    <div class="modal" style="max-width:560px" (click)="$event.stopPropagation()">
+  <div class="modal-backdrop" style="z-index:1100" (click)="closeMove()">
+    <div class="modal" style="max-width:560px" (click)="$event.stopPropagation()" [attr.data-modal]="moveKind()">
       <div class="modal-head">
-        <h3>{{ 'hd.co.transfer' | t }}</h3>
-        <button class="modal-close" (click)="transferring.set(false)">×</button>
+        <h3>{{ (moveKind() === 'handover' ? 'hd.ho.action' : 'hd.co.transfer') | t }}</h3>
+        <button class="modal-close" (click)="closeMove()">×</button>
       </div>
       <div class="modal-body">
+        @if (handoverDone(); as d) {
+          <div class="stack" data-block="handover-done">
+            @if (d.handover; as h) {
+              <div class="notice success">{{ 'hd.ho.done' | t }}</div>
+              <dl class="kv">
+                <dt>{{ 'hd.ho.id' | t }}</dt><dd><a class="crumb" data-handover-link [routerLink]="['/dashboard/hayai-doctors/handovers']" [queryParams]="{ open: h.id }">#{{ h.id }}</a></dd>
+                <dt>{{ 'common.status' | t }}</dt><dd>{{ h.status_label || h.status }}</dd>
+                <dt>{{ 'hd.ho.trigger' | t }}</dt><dd>{{ h.trigger_label || h.trigger }}</dd>
+              </dl>
+            } @else {
+              <div class="notice info" data-note="no-handover">{{ 'hd.ho.done_none' | t }}</div>
+            }
+          </div>
+        } @else {
         <div class="stack">
+          @if (moveKind() === 'handover') { <div class="notice info" data-note="handover">{{ 'hd.ho.action_note' | t }}</div> }
           <div class="form-group">
             <label>{{ 'hd.co.target' | t }} <span class="req">*</span></label>
             @if (candidatesLoading()) { <span class="hint">{{ 'common.loading' | t }}</span> }
@@ -168,12 +191,18 @@
           </div>
           <div class="notice info">{{ 'hd.co.transfer_note' | t }}</div>
           @if (selected()?.holder) { <div class="notice warn" data-note="refuse">{{ 'hd.co.transfer_refuse_note' | t }}</div> }
+          <div class="hint" data-note="history">{{ 'hd.co.history_note' | t }}</div>
         </div>
-        @if (tError()) { <div class="form-error">{{ tError()! | t }}</div> }
+        @if (tError()) { <div class="form-error" data-error="move">{{ tError()! | t }}</div> }
+        }
       </div>
       <div class="modal-foot">
-        <button class="btn-secondary" (click)="transferring.set(false)">{{ 'common.cancel' | t }}</button>
-        <button class="btn-primary" data-act="submit-transfer" [disabled]="tSaving() || (!candidates().length && !candidatesFailed())" (click)="submitTransfer()">{{ (tSaving() ? 'common.saving' : 'hd.co.transfer') | t }}</button>
+        @if (handoverDone()) {
+          <button class="btn-primary" data-act="close-move" (click)="closeMove()">{{ 'common.close' | t }}</button>
+        } @else {
+          <button class="btn-secondary" (click)="closeMove()">{{ 'common.cancel' | t }}</button>
+          <button class="btn-primary" data-act="submit-transfer" [disabled]="tSaving() || (!candidates().length && !candidatesFailed())" (click)="submitTransfer()">{{ (tSaving() ? 'common.saving' : (moveKind() === 'handover' ? 'hd.ho.action' : 'hd.co.transfer')) | t }}</button>
+        }
       </div>
     </div>
   </div>

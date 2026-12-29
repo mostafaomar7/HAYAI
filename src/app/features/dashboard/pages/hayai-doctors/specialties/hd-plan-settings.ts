@@ -190,9 +190,10 @@ interface PForm {
           <div class="cap-grid">
             @for (p of d.choices.package_types; track p.key) {
               <label class="checkbox" [attr.data-perm]="p.key">
-                <input type="checkbox" [checked]="f.package_permissions.includes(p.key)" (change)="togglePerm(p.key, $any($event.target).checked)" />
+                <!-- P3 K: a type no package can have yet is shown, not offered (unless already saved, so it can be taken off). -->
+                <input type="checkbox" [checked]="f.package_permissions.includes(p.key)" [disabled]="later(p.key) && !f.package_permissions.includes(p.key)" (change)="togglePerm(p.key, $any($event.target).checked)" />
                 {{ pick(p, 'label') }}
-                @if (later(p.key)) { <span class="pill pill-later">{{ 'hd.ps.p5' | t }}</span> }
+                @if (later(p.key)) { <span class="pill pill-later" [attr.title]="'hd.ps.p5_hint' | t">{{ 'hd.ps.p5' | t }}</span> }
               </label>
             }
           </div>
@@ -268,7 +269,11 @@ export class HdPlanSettingsPanel extends HdPage {
     return t === k ? label : t;
   }
 
-  later(key: string): boolean { return LATER_PACKAGES.includes(key); }
+  /** `choices.package_types[].creatable` (P3 K); the fixed list for a server that predates it. */
+  later(key: string): boolean {
+    const p = this.data()?.choices.package_types.find(x => x.key === key);
+    return typeof p?.creatable === 'boolean' ? !p.creatable : LATER_PACKAGES.includes(key);
+  }
   /**
    * Saving only package types patients cannot buy yet (P5, or custom which
    * only a doctor proposal creates) blocks every package on sale today:
@@ -276,7 +281,7 @@ export class HdPlanSettingsPanel extends HdPage {
    */
   onlyLater(): boolean {
     const p = this.form()?.package_permissions ?? [];
-    return p.length > 0 && p.every(k => LATER_PACKAGES.includes(k) || k === 'custom');
+    return p.length > 0 && p.every(k => this.later(k) || k === 'custom');
   }
 
   // ------------------------------------------------------------ editing

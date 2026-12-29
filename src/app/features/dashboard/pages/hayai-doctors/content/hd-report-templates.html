@@ -1,0 +1,287 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.rt.title' | t }}</h2>
+        <p class="sub">{{ 'hd.rt.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area filters">
+        <label class="field">
+          <span>{{ 'common.search' | t }}</span>
+          <input type="search" maxlength="100" data-filter="q" [value]="q()" (change)="setFilter('q', $any($event.target).value)" />
+        </label>
+        <label class="field">
+          <span>{{ 'hd.rt.type' | t }}</span>
+          <select data-filter="report_type" (change)="setFilter('fType', $any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (k of reportTypes; track k) { <option [value]="k" [selected]="fType() === k">{{ typeName(k) }}</option> }
+          </select>
+        </label>
+        @if (specs().length) {
+          <label class="field">
+            <span>{{ 'hd.sp.specialty' | t }}</span>
+            <select data-filter="care_specialty_id" (change)="setFilter('fSpec', $any($event.target).value)">
+              <option value="">{{ 'common.all' | t }}</option>
+              @for (sp of specs(); track sp.id) { <option [value]="sp.id" [selected]="fSpec() === '' + sp.id">{{ pick(sp) }}</option> }
+            </select>
+          </label>
+        }
+        @if (canManage()) { <button class="btn-primary" data-act="new-report-template" (click)="open('new')">{{ 'hd.rt.add' | t }}</button> }
+      </div>
+    </div>
+
+    <div class="quick-ranges" style="padding:12px 20px 0">
+      @for (t of tabs; track t) {
+        <button type="button" class="chip-btn" [attr.data-tab]="t" [class.on]="tab() === t" (click)="setTab(t)">{{ 'hd.pw.tab.' + t | t }}</button>
+      }
+    </div>
+    <div class="notice info" style="margin:12px 20px 0">{{ 'hd.rt.note' | t }}</div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'hd.rt.template' | t }}</th>
+            <th>{{ 'hd.rt.type' | t }}</th>
+            <th>{{ 'hd.sp.specialty' | t }}</th>
+            <th>{{ 'hd.fi.source' | t }}</th>
+            <th>{{ 'common.status' | t }}</th>
+            <th>{{ 'common.updated_at' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="7" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else {
+            @for (r of items(); track r.id) {
+              <tr [attr.data-rt]="r.id">
+                <td class="name-cell">{{ title(r) }}
+                  <span class="sub"><span class="mono-key" dir="ltr">{{ r.key }}</span> · {{ 'hd.rt.v' | t : { n: r.version } }} · {{ 'hd.rt.n_sections' | t : { n: r.sections.length } }}</span>
+                </td>
+                <td>{{ typeName(r.report_type, r.report_type_label) }}</td>
+                <td>{{ specLabel(r) }}</td>
+                <td class="text-cell">@if (r.source) { {{ r.source }}<span class="sub">{{ r.source_ref || ('hd.fi.no_ref' | t) }}</span> } @else { <span class="warn-num">{{ 'hd.fi.no_source' | t }}</span> }</td>
+                <td><span class="pill" [ngClass]="'pill-' + r.approval_status">{{ 'hd.pw.st.' + r.approval_status | t }}</span></td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(r.updated_at) }}</bdi></td>
+                <td>
+                  <div class="row-actions">
+                    <button class="link-btn" data-act="edit" (click)="open(r)">{{ (canManage() && r.approval_status !== 'archived' ? 'common.edit' : 'common.view') | t }}</button>
+                    @if (canApprove(r)) { <button class="link-btn" data-act="approve" (click)="approve(r)">{{ 'common.approve' | t }}</button> }
+                    @else if (approveBlocked(r)) { <button class="link-btn" data-act="approve" disabled [title]="'hd.rt.self_hint' | t">{{ 'common.approve' | t }}</button> }
+                    @if (canManage() && r.approval_status !== 'archived') { <button class="link-btn danger" data-act="archive" (click)="archive(r)">{{ 'hd.pw.archive' | t }}</button> }
+                  </div>
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="7" class="table-hint">{{ 'hd.rt.empty' | t }}</td></tr> }
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+  </div>
+</div>
+
+@if (editing() || editLoading()) {
+  @let ed = editing();
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal wide" style="max-width:1080px" (click)="$event.stopPropagation()" data-modal="report-template">
+      <div class="modal-head">
+        <h3>
+          @if (ed === 'new') { {{ 'hd.rt.add' | t }} }
+          @else if (ed) {
+            {{ title(ed) }} <span class="mono-key" dir="ltr">{{ ed.key }} · v{{ ed.version }}</span>
+            <span class="pill" [ngClass]="'pill-' + ed.approval_status" data-status>{{ 'hd.pw.st.' + ed.approval_status | t }}</span>
+          }
+        </h3>
+        <button class="modal-close" (click)="close()">×</button>
+      </div>
+      <div class="modal-body">
+        @if (editLoading() || !form()) {
+          <p class="table-hint">{{ 'common.loading' | t }}</p>
+        } @else {
+          @let f = form()!;
+          @if (ed && ed !== 'new') {
+            @if (ed.approval_status === 'approved' && canManage()) { <div class="notice warn" data-note="version">{{ 'hd.rt.version_text' | t : { version: ed.version } }}</div> }
+            @else if (ed.approval_status === 'archived') { <div class="notice info" data-note="archived">{{ 'hd.rt.archived_note' | t }}</div> }
+            @if (approveBlocked(ed)) { <div class="notice info" data-note="self">{{ 'hd.rt.self_hint' | t }}</div> }
+          }
+
+          <div class="split-2">
+            <div>
+              <fieldset [disabled]="readOnly()" style="border:0;padding:0;margin:0">
+                <div class="three-col">
+                  <div class="form-group">
+                    <label>{{ 'hd.rt.key' | t }} @if (ed === 'new') { <span class="req">*</span> }</label>
+                    <input type="text" dir="ltr" maxlength="64" data-f="key" [value]="f.key" [readonly]="ed !== 'new'" (input)="set('key', $any($event.target).value)" placeholder="cardiology.follow_up" />
+                    @if (ed !== 'new') { <span class="hint">{{ 'hd.rt.key_fixed' | t }}</span> }
+                    @if (err('key'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                  <div class="form-group">
+                    <label>{{ 'hd.rt.type' | t }} <span class="req">*</span></label>
+                    <select data-f="report_type" (change)="set('report_type', $any($event.target).value)">
+                      @for (k of reportTypes; track k) { <option [value]="k" [selected]="f.report_type === k">{{ typeName(k) }}</option> }
+                    </select>
+                    @if (err('report_type'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                  <div class="form-group">
+                    <label>{{ 'hd.sp.specialty' | t }}</label>
+                    @if (specs().length) {
+                      <select data-f="care_specialty_id" (change)="set('care_specialty_id', $any($event.target).value)">
+                        <option value="">{{ 'hd.all_specialties' | t }}</option>
+                        @for (sp of specs(); track sp.id) { <option [value]="sp.id" [selected]="f.care_specialty_id === '' + sp.id">{{ pick(sp) }}</option> }
+                      </select>
+                    } @else {
+                      <input type="number" min="1" dir="ltr" data-f="care_specialty_id" [value]="f.care_specialty_id" (input)="set('care_specialty_id', $any($event.target).value)" />
+                      <span class="hint">{{ 'hd.rt.spec_hint' | t }}</span>
+                    }
+                    @if (err('care_specialty_id'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                </div>
+                <div class="two-col">
+                  <div class="form-group">
+                    <label>{{ 'hd.rt.title_en' | t }} <span class="req">*</span></label>
+                    <input type="text" dir="ltr" maxlength="200" data-f="title_en" [value]="f.title_en" (input)="set('title_en', $any($event.target).value)" />
+                    @if (err('title_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                  <div class="form-group">
+                    <label>{{ 'hd.rt.title_ar' | t }} <span class="req">*</span></label>
+                    <input type="text" dir="rtl" maxlength="200" data-f="title_ar" [value]="f.title_ar" (input)="set('title_ar', $any($event.target).value)" />
+                    @if (err('title_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                  <div class="form-group">
+                    <label>{{ 'hd.rt.desc_en' | t }}</label>
+                    <textarea rows="2" dir="ltr" maxlength="1000" data-f="description_en" [value]="f.description_en" (input)="set('description_en', $any($event.target).value)"></textarea>
+                    @if (err('description_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                  <div class="form-group">
+                    <label>{{ 'hd.rt.desc_ar' | t }}</label>
+                    <textarea rows="2" dir="rtl" maxlength="1000" data-f="description_ar" [value]="f.description_ar" (input)="set('description_ar', $any($event.target).value)"></textarea>
+                    @if (err('description_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                </div>
+
+                <h4 class="sub-h" style="margin-top:12px">{{ 'hd.fi.source_h' | t }}</h4>
+                <div class="two-col">
+                  <div class="form-group">
+                    <label>{{ 'hd.fi.source' | t }}</label>
+                    <input type="text" maxlength="255" data-f="source" [value]="f.source" (input)="set('source', $any($event.target).value)" />
+                    @if (err('source'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                  <div class="form-group">
+                    <label>{{ 'hd.fi.source_ref' | t }}</label>
+                    <input type="text" maxlength="500" data-f="source_ref" [value]="f.source_ref" (input)="set('source_ref', $any($event.target).value)" />
+                    @if (err('source_ref'); as e) { <span class="field-error">{{ e | t }}</span> }
+                  </div>
+                </div>
+                <span class="hint block">{{ 'hd.rt.source_hint' | t }}</span>
+
+                <h4 class="sub-h" style="margin-top:16px">{{ 'hd.rt.sections' | t }} <span class="hint">({{ f.sections.length }} / {{ maxSections }})</span></h4>
+                @for (x of f.sections; track $index; let i = $index) {
+                  <div class="q-card" [attr.data-section]="i">
+                    <div class="three-col">
+                      <div class="form-group">
+                        <label>{{ 'hd.rt.section_key' | t }}</label>
+                        <input type="text" dir="ltr" maxlength="64" data-f="s_key" [value]="x.key" (input)="setSection(i, 'key', $any($event.target).value)" />
+                        @if (err('sections.' + i + '.key'); as e) { <span class="field-error">{{ e | t }}</span> }
+                      </div>
+                      <div class="form-group">
+                        <label>{{ 'hd.rt.section_type' | t }}</label>
+                        <select data-f="s_type" (change)="setSection(i, 'type', $any($event.target).value)">
+                          @for (st of sectionTypes; track st) { <option [value]="st" [selected]="x.type === st">{{ sectionTypeName(st) }}</option> }
+                        </select>
+                      </div>
+                      <div class="form-group" style="align-self:end">
+                        <label class="switch"><input type="checkbox" data-f="s_required" [checked]="x.required" (change)="setSection(i, 'required', $any($event.target).checked)" /> {{ 'hd.rt.required' | t }}</label>
+                      </div>
+                    </div>
+                    <div class="two-col">
+                      <div class="form-group">
+                        <label>{{ 'hd.rt.title_en' | t }}</label>
+                        <input type="text" dir="ltr" maxlength="200" data-f="s_title_en" [value]="x.title_en" (input)="setSection(i, 'title_en', $any($event.target).value)" />
+                        @if (err('sections.' + i + '.title_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+                      </div>
+                      <div class="form-group">
+                        <label>{{ 'hd.rt.title_ar' | t }}</label>
+                        <input type="text" dir="rtl" maxlength="200" data-f="s_title_ar" [value]="x.title_ar" (input)="setSection(i, 'title_ar', $any($event.target).value)" />
+                        @if (err('sections.' + i + '.title_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+                      </div>
+                    </div>
+                    @if (x.type === 'table') {
+                      <div class="form-group">
+                        <label>{{ 'hd.rt.columns' | t }}</label>
+                        <input type="text" data-f="s_columns" [value]="x.columns" (input)="setSection(i, 'columns', $any($event.target).value)" placeholder="Date, BP, Pulse" />
+                        <span class="hint">{{ 'hd.rt.columns_hint' | t }}</span>
+                        @if (err('sections.' + i + '.columns'); as e) { <span class="field-error">{{ e | t }}</span> }
+                      </div>
+                    }
+                    @if (!readOnly()) {
+                      <div class="row-actions">
+                        <button type="button" class="link-btn" data-act="up" [disabled]="i === 0" (click)="moveSection(i, -1)">↑</button>
+                        <button type="button" class="link-btn" data-act="down" [disabled]="i === f.sections.length - 1" (click)="moveSection(i, 1)">↓</button>
+                        <button type="button" class="link-btn danger" data-act="remove-section" (click)="removeSection(i)">{{ 'common.delete' | t }}</button>
+                      </div>
+                    }
+                  </div>
+                }
+                @if (err('sections'); as e) { <span class="field-error">{{ e | t }}</span> }
+                @if (!readOnly() && f.sections.length < maxSections) { <button type="button" class="btn-secondary" data-act="add-section" (click)="addSection()">{{ 'hd.rt.add_section' | t }}</button> }
+              </fieldset>
+            </div>
+
+            <aside class="side-panel">
+              <div class="preview-head">
+                <strong>{{ 'hd.rt.preview' | t }}</strong>
+                <button type="button" class="link-btn" data-act="preview" (click)="preview.set(!preview())">{{ (preview() ? 'hd.rt.hide' : 'hd.rt.show') | t }}</button>
+              </div>
+              @if (preview()) {
+                <div class="report-preview" data-preview>
+                  <h4>{{ i18n.lang() === 'ar' ? (f.title_ar || f.title_en) : (f.title_en || f.title_ar) }}</h4>
+                  @for (x of f.sections; track $index) {
+                    <div class="rp-section">
+                      <div class="rp-title">{{ sectionTitle(x) }} @if (x.required) { <span class="req">*</span> }</div>
+                      @switch (x.type) {
+                        @case ('table') {
+                          <table class="data-table"><thead><tr>@for (c of columns(x); track $index) { <th>{{ c }}</th> }</tr></thead><tbody><tr>@for (c of columns(x); track $index) { <td>…</td> }</tr></tbody></table>
+                        }
+                        @case ('list') { <ul><li>…</li><li>…</li></ul> }
+                        @case ('next_steps') { <ol><li>…</li></ol> }
+                        @case ('specialties') { <span class="hint">{{ 'hd.rt.pv_specialties' | t }}</span> }
+                        @default { <p class="hint">{{ 'hd.rt.pv_text' | t }}</p> }
+                      }
+                    </div>
+                  }
+                  <p class="hint" style="margin-top:8px">{{ 'hd.rt.pv_signer' | t }}</p>
+                </div>
+              }
+
+              <div class="preview-head" style="margin-top:14px"><strong>{{ 'hd.rt.versions' | t }}</strong></div>
+              @if (ed === 'new') { <p class="hint">{{ 'hd.rt.versions_new' | t }}</p> }
+              <ul class="opt-list" data-versions>
+                @for (v of versions(); track v.id) {
+                  <li [attr.data-version]="v.version" [class.current]="ed !== 'new' && ed?.id === v.id">
+                    <button type="button" class="link-btn" (click)="openId(v.id)" [disabled]="ed !== 'new' && ed?.id === v.id">v{{ v.version }}</button>
+                    <span class="pill" [ngClass]="'pill-' + v.approval_status">{{ 'hd.pw.st.' + v.approval_status | t }}</span>
+                    <span class="sub"><bdi dir="ltr">{{ when(v.approved_at || v.updated_at) }}</bdi></span>
+                  </li>
+                }
+              </ul>
+            </aside>
+          </div>
+        }
+      </div>
+      <div class="modal-foot">
+        @if (ed && ed !== 'new' && form()) {
+          @if (canApprove(ed)) { <button class="btn-success" data-act="approve-modal" (click)="approve(ed)">{{ 'common.approve' | t }}</button> }
+          @else if (approveBlocked(ed)) { <button class="btn-success" data-act="approve-modal" disabled [title]="'hd.rt.self_hint' | t">{{ 'common.approve' | t }}</button> }
+          @if (canManage() && ed.approval_status !== 'archived') { <button class="btn-danger" data-act="archive-modal" (click)="archive(ed)">{{ 'hd.pw.archive' | t }}</button> }
+        }
+        <span style="flex:1"></span>
+        <button class="btn-secondary" (click)="close()">{{ (readOnly() ? 'common.close' : 'common.cancel') | t }}</button>
+        @if (!readOnly() && form()) { <button class="btn-primary" data-act="save-report-template" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button> }
+      </div>
+    </div>
+  </div>
+}

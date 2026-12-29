@@ -77,8 +77,10 @@ export abstract class HdPage {
     return 'hd.day.' + d;
   }
 
-  num(v: number | null | undefined): string {
-    return typeof v === 'number' ? v.toLocaleString('en') : '—';
+  /** Prices come as strings (`"100"`); a numeric string counts as a number. */
+  num(v: number | string | null | undefined): string {
+    const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+    return typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en') : '—';
   }
 
   /** Cairo `"Y-m-d H:i"` as sent; a trailing `:ss` or ISO `T` is trimmed. */

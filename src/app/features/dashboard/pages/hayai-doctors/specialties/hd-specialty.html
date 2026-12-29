@@ -251,6 +251,7 @@
                 {{ pick(c) }}
               </label>
               @if (capHelp.includes(c.key)) { <span class="hint cap-help" [attr.data-cap-help]="c.key">{{ 'hd.sp.cap_help.' + c.key | t }}</span> }
+              @if (capUses.includes(c.key)) { <span class="hint cap-help" [attr.data-cap-uses]="c.key">{{ 'hd.sp.cap_uses.' + c.key | t }}</span> }
               </div>
             }
           </div>

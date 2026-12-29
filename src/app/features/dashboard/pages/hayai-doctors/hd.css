@@ -226,3 +226,29 @@ tr.reversal td { background: #FFFBFB; }
 
 /* P2: a disabled approve (four eyes) must look disabled. */
 .btn-success:disabled, .btn-danger:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---- P3 */
+.split-2 { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .split-2 { grid-template-columns: 1fr; } }
+.side-panel { border: 1px solid #E5E7EB; border-radius: 10px; padding: 12px 14px; background: #F9FAFB; position: sticky; top: 0; }
+.report-preview { background: #fff; border: 1px solid #E5E7EB; border-radius: 8px; padding: 12px; font-size: 13px; }
+.report-preview h4 { margin: 0 0 10px; font-size: 15px; }
+.rp-section { border-top: 1px dashed #E5E7EB; padding: 8px 0; }
+.rp-title { font-weight: 600; margin-bottom: 4px; }
+.report-preview .data-table th, .report-preview .data-table td { padding: 4px 6px; font-size: 12px; }
+.opt-list li.current { font-weight: 700; }
+tr.highlight td { background: #FEF9C3 !important; }
+tr.overdue td:first-child { box-shadow: inset 3px 0 0 #DC2626; }
+[dir="rtl"] tr.overdue td:first-child { box-shadow: inset -3px 0 0 #DC2626; }
+.closed-row td { color: #6B7280; }
+.count-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; padding: 14px 20px; }
+.count-card { border: 1px solid #E5E7EB; border-radius: 10px; padding: 12px 14px; background: #fff; }
+.count-card h4 { margin: 0 0 6px; font-size: 13px; color: #6B7280; font-weight: 600; }
+.count-card .big { font-size: 24px; font-weight: 700; color: #111827; }
+.count-card ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12.5px; }
+.count-card li { display: flex; justify-content: space-between; padding: 2px 0; }
+.count-card li.zero { color: #9CA3AF; }
+.bg-banner { background: #FEF2F2; border: 1px solid #FCA5A5; color: #991B1B; border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.record-view { font-size: 13px; }
+.record-view pre { white-space: pre-wrap; word-break: break-word; background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 6px; padding: 8px; font-size: 12px; direction: ltr; text-align: left; }
+.lead-card { border: 1px solid #E5E7EB; border-radius: 10px; padding: 12px 14px; }
