@@ -68,7 +68,17 @@
           }
         </div>
 
-        <button class="renew-all-btn" *appCanManage (click)="renewAll()">{{ (selectedIds().size ? 'renewal.renew_selected' : 'renewal.renew_all') | t }}</button>
+        <ng-container *appCanManage>
+          <div class="months-box">
+            <label for="renew-months">{{ 'renewal.months' | t }}</label>
+            <input id="renew-months" type="number" min="1" step="1" dir="ltr" data-f="months" [class.invalid]="monthsError()"
+                   [placeholder]="'renewal.months_placeholder' | t" [value]="months()" (input)="onMonths($any($event.target).value)">
+            @if (monthsError()) { <span class="months-error" data-error="months">{{ 'renewal.months_invalid' | t }}</span> }
+          </div>
+          <button class="renew-all-btn" data-act="renew-bulk" [disabled]="busy()" (click)="renewAll()">
+            {{ (busy() ? 'renewal.renewing' : (selectedIds().size ? 'renewal.renew_selected_n' : 'renewal.renew_all')) | t : { count: selectedIds().size } }}
+          </button>
+        </ng-container>
       </div>
     </div>
 
@@ -84,7 +94,7 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th class="checkbox-col"><input type="checkbox" (change)="toggleAll($any($event.target).checked)"></th>
+            <th class="checkbox-col"><input type="checkbox" data-act="select-page" [title]="'renewal.select_page' | t" [checked]="allOnPage()" (change)="toggleAll($any($event.target).checked)"></th>
             <th>{{ 'renewal.user_name' | t }}</th>
             <th>{{ 'renewal.user_type' | t }}</th>
             <th>{{ 'renewal.expired_plan' | t }}</th>
@@ -172,7 +182,7 @@
                   }
                 </td>
                 <td class="action-col">
-                  <button class="renew-btn" *appCanManage (click)="renewOne(user)">{{ 'renewal.renew' | t }}</button>
+                  <button class="renew-btn" *appCanManage [disabled]="busy()" (click)="renewOne(user)">{{ 'renewal.renew' | t }}</button>
                 </td>
               </tr>
             }

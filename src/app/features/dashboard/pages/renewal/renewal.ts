@@ -8,6 +8,7 @@ import { TPipe } from '../../../../core/i18n/t.pipe';
 import { CanManageDirective } from '../../../../shared/directives/can-manage.directive';
 import { PaginationComponent } from '../../../../shared/ui/pagination.component/pagination.component';
 import { debounce } from '../../../../shared/utils/debounce.util';
+import { I18nService } from '../../../../core/i18n/i18n.service';
 
 @Component({
   selector: 'app-renewal',
@@ -21,6 +22,7 @@ export class Renewal {
   private dialog = inject(DialogService);
   private plans = inject(PlansService);
   private lookups = inject(LookupsService);
+  private i18n = inject(I18nService);
 
   loading = signal(true);
   showFilter = false;
@@ -29,6 +31,14 @@ export class Renewal {
   planFilter = signal('');
   renewalUsers = signal<RenewalItem[]>([]);
   selectedIds = signal<Set<number>>(new Set());
+  /** Months to add; empty = each account's own plan length. One value for the whole call. */
+  months = signal('');
+  monthsError = signal(false);
+  /**
+   * A renewal call is running. Everything that renews is disabled meanwhile:
+   * a second call would add the months again.
+   */
+  busy = signal(false);
 
   readonly perPage = 15;
   page = signal(1);
@@ -156,6 +166,45 @@ export class Renewal {
     this.selectedIds.set(set);
   }
 
+  /** Every row on this page is selected (drives the header box). */
+  allOnPage(): boolean {
+    const rows = this.renewalUsers();
+    return rows.length > 0 && rows.every(r => this.selectedIds().has(r.id));
+  }
+
+  onMonths(v: string) { this.months.set(v.trim()); this.monthsError.set(false); }
+
+  /** undefined = the plan's own length; null = invalid (shown on the field). */
+  private monthsValue(): number | undefined | null {
+    const v = this.months();
+    if (!v) return undefined;
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 1 ? n : null;
+  }
+
+  /** The line every confirmation carries, so the admin sees what will be added. */
+  private monthsLine(m: number | undefined): string {
+    return m ? this.i18n.translate('renewal.months_line_n', { n: m }) : this.i18n.translate('renewal.months_line_plan');
+  }
+
+  /** Validates the months field; false when the call must not go out. */
+  private readMonths(): { ok: boolean; value?: number } {
+    const m = this.monthsValue();
+    if (m === null) { this.monthsError.set(true); return { ok: false }; }
+    return { ok: true, value: m };
+  }
+
+  /** `renewed` lower than asked: say so, with the server's reasons. */
+  private reportBulk(asked: number, r: { renewed: number; skipped?: number; failed?: { id: number; reason: string }[] }) {
+    if (r.renewed < asked) {
+      const reasons = (r.failed ?? []).map(f => `#${f.id}: ${f.reason}`).join(' · ');
+      this.dialog.warning('renewal.partial_title', reasons ? 'renewal.partial_text_reasons' : 'renewal.partial_text',
+        { renewed: r.renewed, asked, reasons });
+    } else {
+      this.dialog.toast('success', 'renewal.renewed_count', { count: r.renewed });
+    }
+  }
+
   toggleAll(checked: boolean) {
     if (checked) {
       this.selectedIds.set(new Set(this.renewalUsers().map(r => r.id)));
@@ -190,52 +239,65 @@ export class Renewal {
    * table, there was no way to check you had pressed the right button.
    */
   async renewOne(row: RenewalItem) {
+    if (this.busy()) return;
+    const m = this.readMonths();
+    if (!m.ok) return;
     const ok = await this.dialog.confirm({
       title: 'renewal.renew_title',
       text: 'renewal.renew_text',
       params: {
         name: row.user?.name ?? String(row.id),
         plan: row.plan?.name ?? '—',
-        date: String(row.ended_at ?? '').slice(0, 10) || '—'
+        date: String(row.ended_at ?? '').slice(0, 10) || '—',
+        months: this.monthsLine(m.value)
       },
       icon: 'question',
       confirmText: 'common.renew'
     });
     if (!ok) return;
     const id = row.id;
-    this.svc.renew(id).subscribe({
-      next: () => { this.dialog.toast('success', 'renewal.renewed'); this.load(); },
-      error: err => this.dialog.error('renewal.renew_failed', err.error?.message ?? 'dialog.try_again')
+    this.busy.set(true);
+    this.svc.renew(id, m.value).subscribe({
+      next: () => { this.busy.set(false); this.dialog.toast('success', 'renewal.renewed'); this.load(); },
+      error: err => { this.busy.set(false); this.dialog.error('renewal.renew_failed', err.error?.message ?? 'dialog.try_again'); }
     });
   }
 
   async renewAll() {
+    if (this.busy()) return;
+    const m = this.readMonths();
+    if (!m.ok) return;
+    const months = m.value;
     const ids = Array.from(this.selectedIds());
     if (ids.length) {
       const ok = await this.dialog.confirm({
         title: 'renewal.renew_selected_title',
-        params: { count: ids.length },
+        text: 'renewal.renew_selected_text',
+        params: { count: ids.length, months: this.monthsLine(months) },
         icon: 'question',
         confirmText: 'renewal.renew_selected'
       });
       if (!ok) return;
-      this.svc.renewBulk({ subscription_ids: ids }).subscribe({
-        next: r => { this.dialog.toast('success', 'renewal.renewed_count', { count: r.renewed }); this.load(); },
-        error: err => this.dialog.error('renewal.bulk_failed', err.error?.message ?? 'dialog.try_again')
+      this.busy.set(true);
+      this.svc.renewBulk({ subscription_ids: ids, months }).subscribe({
+        next: r => { this.busy.set(false); this.reportBulk(ids.length, r); this.load(); },
+        error: err => { this.busy.set(false); this.dialog.error('renewal.bulk_failed', err.error?.message ?? 'dialog.try_again'); }
       });
     } else {
       const ok = await this.dialog.confirm({
         title: 'renewal.renew_all_title',
         text: 'renewal.renew_all_text',
-        params: { count: this.total() },
+        params: { count: this.total(), months: this.monthsLine(months) },
         icon: 'warning',
         confirmText: 'renewal.renew_all_confirm'
       });
       if (!ok) return;
       // JSON drops the undefined keys, so an empty filter is not sent.
-      this.svc.renewBulk({ all: true, ...this.filters() }).subscribe({
-        next: r => { this.dialog.toast('success', 'renewal.renewed_count', { count: r.renewed }); this.load(); },
-        error: err => this.dialog.error('renewal.bulk_failed', err.error?.message ?? 'dialog.try_again')
+      const asked = this.total();
+      this.busy.set(true);
+      this.svc.renewBulk({ all: true, ...this.filters(), months }).subscribe({
+        next: r => { this.busy.set(false); this.reportBulk(asked, r); this.load(); },
+        error: err => { this.busy.set(false); this.dialog.error('renewal.bulk_failed', err.error?.message ?? 'dialog.try_again'); }
       });
     }
   }

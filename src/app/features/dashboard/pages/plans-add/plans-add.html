@@ -126,11 +126,12 @@
                      [class.checked]="entry.row.checked"
                      [class.locked]="!entry.row.gateable"
                      [class.is-new]="entry.row.isNew">
-                  <label class="module-toggle">
-                    <input type="checkbox" [checked]="entry.row.checked"
-                           [disabled]="!entry.row.gateable"
-                           (change)="toggleModule(entry.index)">
-                    <span class="custom-checkbox"></span>
+                  <label class="module-toggle" [attr.data-module]="entry.row.module_key">
+                    @if (entry.row.gateable) {
+                      <input type="checkbox" [checked]="entry.row.checked"
+                             (change)="toggleModule(entry.index)">
+                      <span class="custom-checkbox"></span>
+                    }
                     <span class="module-name">{{ entry.row.module_name }}</span>
                     @if (entry.row.isNew) {
                       <span class="badge-new">{{ 'plans.new_badge' | t }}</span>
@@ -139,6 +140,12 @@
                       <span class="badge-always" [title]="'plans.always_on_hint' | t">{{ 'plans.always_on' | t }}</span>
                     }
                   </label>
+                  @if (entry.row.help) {
+                    <p class="module-help">{{ entry.row.help }}</p>
+                  }
+                  @if (planType === 'patient' && isTransportKey(entry.row.module_key)) {
+                    <p class="module-warn" data-note="transport">{{ 'plans.transport_note' | t }}</p>
+                  }
 
                   @if (entry.row.checked && entry.row.supportsLimit) {
                     <div class="module-limit">

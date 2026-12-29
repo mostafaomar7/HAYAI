@@ -29,6 +29,8 @@ interface ModuleRow {
   module_name: string;
   checked: boolean;
   description: string;
+  /** The catalog's own `description` — what the switch does. Read-only help. */
+  help: string;
   group: string;
   sortOrder: number;
   supportsLimit: boolean;
@@ -194,6 +196,7 @@ export class PlansAdd {
       module_name: c.name,
       checked,
       description: saved?.description ?? carried?.description ?? '',
+      help: c.description ?? '',
       group: c.group || c.group_name || UNGROUPED,
       sortOrder: c.sort_order ?? 0,
       supportsLimit: c.supports_limit === true,
@@ -202,6 +205,39 @@ export class PlansAdd {
       isNew: this.isNewerThanSave(c.created_at),
       limit: saved?.limit ?? carried?.limit ?? null
     };
+  }
+
+  /** Saved modules missing from the catalog; re-sent unchanged on save. */
+  private leftovers: PlanModule[] = [];
+  /** The modules payload as loaded; an edit that leaves it alone omits `modules`. */
+  private initialModules: string | null = null;
+
+  /** These two split from one switch; old app versions read `ambulance` for both. */
+  static readonly TRANSPORT_KEYS = ['ambulance', 'patient_transport'];
+  isTransportKey(key: string): boolean { return PlansAdd.TRANSPORT_KEYS.includes(key); }
+
+  /**
+   * Every module, on and off, by `module_key` (the server replaces the whole
+   * list). A limit goes back for every module that supports one, switched on or
+   * not, or it is cleared.
+   */
+  private modulesPayload(): Partial<PlanModule>[] {
+    return [
+      ...this.modules().map(m => ({
+        module_key: m.module_key,
+        module_name: m.module_name,
+        included: m.checked,
+        description: m.description || null,
+        limit: m.supportsLimit ? m.limit : null
+      })),
+      ...this.leftovers.map(m => ({
+        module_key: m.module_key,
+        module_name: m.module_name,
+        included: m.included,
+        description: m.description ?? null,
+        limit: m.limit ?? null
+      }))
+    ];
   }
 
   /** A catalog entry added after this plan was last saved is unreviewed. */
@@ -233,8 +269,15 @@ export class PlansAdd {
         this.svc.modules(p.plan_type).subscribe({
           next: res => {
             this.groups.set(res.groups);
-            const saved = new Map((p.modules ?? []).map(m => [m.module_key, m]));
+            // Matched by `module_key` only: `module_name` can still hold old text
+            // ("Ambulance & Transfers"), and the switch shows the catalog `name`.
+            const saved = new Map((p.modules ?? []).filter(m => m.module_key).map(m => [m.module_key, m]));
+            const known = new Set(res.items.map(c => c.key));
+            // Saved rows the catalog no longer lists go back as they were: sending
+            // `modules` replaces the whole list, so leaving one out removes it.
+            this.leftovers = (p.modules ?? []).filter(m => m.module_key && !known.has(m.module_key));
             this.modules.set(res.items.map(c => this.toRow(c, saved.get(c.key))));
+            this.initialModules = JSON.stringify(this.modulesPayload());
             this.loading.set(false);
           },
           error: () => this.loading.set(false)
@@ -346,16 +389,12 @@ export class PlansAdd {
       price: Number(this.price),
       months: this.months ?? 1,
       discount: this.discount === null ? 0 : Number(this.discount),
-      description: this.description,
-      modules: this.modules().map(m => ({
-        module_key: m.module_key,
-        module_name: m.module_name,
-        included: m.checked,
-        description: m.checked ? m.description : null,
-        // Only send a cap where the catalog says one is meaningful.
-        limit: m.checked && m.supportsLimit ? m.limit : null
-      }))
+      description: this.description
     };
+    // Name, price or status only: `modules` is left out so no switch is touched.
+    const modules = this.modulesPayload();
+    const sameModules = this.isEdit() && this.initialModules !== null && JSON.stringify(modules) === this.initialModules;
+    if (!sameModules) body.modules = modules as PlanModule[];
 
     const id = this.id();
     const req$ = id ? this.svc.update(id, body) : this.svc.create(body);

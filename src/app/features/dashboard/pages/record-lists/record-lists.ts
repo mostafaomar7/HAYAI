@@ -144,6 +144,7 @@ export class RecordLists {
    * of the template because the value is `unknown` until it is read.
    */
   cell(row: RecordRow, col: RecordColumn): string {
+    if (col.kind === 'salary') return this.salary(row, col);
     const v = this.valueAt(row, col.path);
     if (v === null || v === undefined || v === '') return '—';
 
@@ -165,6 +166,30 @@ export class RecordLists {
       default:
         return String(v);
     }
+  }
+
+  /**
+   * A job's salary: one figure (`salary`) or a range (`salary_min`/`salary_max`,
+   * `salary_from`/`salary_to`), with the currency the API returns. Never a
+   * hard-coded EGP.
+   */
+  private salary(row: RecordRow, col: RecordColumn): string {
+    const num = (p: string) => { const v = this.valueAt(row, p); const n = Number(v); return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : n; };
+    const fmt = (n: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n);
+    const cur = String((col.currencyPath ? this.valueAt(row, col.currencyPath) : null) || '');
+    const lo = num('salary_min') ?? num('salary_from');
+    const hi = num('salary_max') ?? num('salary_to');
+    const one = num(col.path);
+    let text: string | null = null;
+    if (lo !== null && hi !== null && lo !== hi) text = `${fmt(lo)} – ${fmt(hi)}`;
+    else if (lo !== null || hi !== null) text = fmt((lo ?? hi)!);
+    else if (one !== null) text = fmt(one);
+    else {
+      const raw = this.valueAt(row, col.path);
+      if (typeof raw === 'string' && raw.trim()) text = raw.trim();
+    }
+    if (text === null) return '—';
+    return cur ? `${text} ${cur}` : text;
   }
 
   /** Only the status column gets a pill; everything else is plain text. */

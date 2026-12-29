@@ -273,6 +273,10 @@ export class DialogService {
     return this.alert('error', title, text, params);
   }
 
+  warning(title: string, text?: string, params?: DialogParams) {
+    return this.alert('warning', title, text, params);
+  }
+
   info(title: string, text?: string, params?: DialogParams) {
     return this.alert('info', title, text, params);
   }
@@ -291,7 +295,7 @@ export class DialogService {
   }
 
   private alert(
-    icon: 'success' | 'error' | 'info',
+    icon: 'success' | 'error' | 'info' | 'warning',
     title: string,
     text?: string,
     params?: DialogParams

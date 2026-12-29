@@ -19,7 +19,8 @@ export type RecordListKey =
   | 'jobs'
   | 'job-applications';
 
-export type ColumnKind = 'text' | 'money' | 'date' | 'datetime' | 'bool' | 'status';
+/** `salary`: a job's pay (one figure or a range) in the job's `salary_currency`. */
+export type ColumnKind = 'text' | 'money' | 'date' | 'datetime' | 'bool' | 'status' | 'salary';
 
 export interface RecordColumn {
   labelKey: string;
@@ -112,6 +113,8 @@ export const RECORD_LISTS: Record<RecordListKey, RecordListConfig> = {
       { labelKey: 'records.col.category', path: 'category.name' },
       { labelKey: 'records.col.city', path: 'city.name' },
       { labelKey: 'records.col.vacancies', path: 'vacancies' },
+      // The currency comes from the job (EGP, USD, SAR, AED, EUR); older jobs say EGP.
+      { labelKey: 'records.col.salary', path: 'salary', kind: 'salary', currencyPath: 'salary_currency' },
       { labelKey: 'records.col.status', path: 'status_label', kind: 'status' }
     ]
   },

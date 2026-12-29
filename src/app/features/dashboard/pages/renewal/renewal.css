@@ -399,3 +399,9 @@
   border-radius: 10px; background: #F3F4F6; color: #6B7280;
   font-size: 11px; font-weight: 600; white-space: nowrap;
 }
+.months-box { display: flex; align-items: center; gap: 6px; position: relative; }
+.months-box label { font-size: 13px; color: #4B5563; white-space: nowrap; }
+.months-box input { width: 120px; padding: 8px 10px; border: 1px solid #D1D5DB; border-radius: 8px; font-size: 14px; }
+.months-box input.invalid { border-color: #DC2626; }
+.months-error { position: absolute; top: 100%; inset-inline-start: 0; font-size: 12px; color: #DC2626; white-space: nowrap; }
+.renew-all-btn[disabled], .renew-btn[disabled] { opacity: .6; cursor: default; }

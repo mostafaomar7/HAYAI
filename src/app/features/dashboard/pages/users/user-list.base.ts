@@ -496,13 +496,18 @@ export abstract class UserListBase<T extends { id: number }> {
 
   async changePlan(id: number) {
     this.openActionMenuId = null;
+    const row = this.items().find(r => r.id === id) as (T & { plan_status?: PlanStatus | null; plan?: { id: number; name: string } | null }) | undefined;
+    const current = row?.plan_status ?? null;
 
-    // Plans are already fetched in `init()` — reuse them instead of refetching.
-    // Inactive plans stay assignable (the QA plans are inactive on purpose)
-    // and are marked so nobody picks one by mistake.
-    const internal = this.i18n.translate('users.plan_internal');
-    const options = this.plansList().reduce<Record<string, string>>((acc, p) => {
-      acc[String(p.id)] = `${p.name} — ${p.plan_type}${p.status === 'inactive' ? ` ${internal}` : ''}`;
+    // Only active plans of the account's own type: the server is not relied on
+    // to refuse a wrong one. Doctors span four types, so the row's own
+    // `plan_type` narrows it when known.
+    let pool = this.plansList().filter(p => p.status === 'active');
+    if (current?.plan_type && pool.some(p => p.plan_type === current.plan_type)) {
+      pool = pool.filter(p => p.plan_type === current.plan_type);
+    }
+    const options = pool.reduce<Record<string, string>>((acc, p) => {
+      acc[String(p.id)] = `${p.name} — ${p.plan_type}${p.months === 0 ? ' · ' + this.i18n.translate('users.plan_no_end') : ''}`;
       return acc;
     }, {});
 
@@ -515,11 +520,38 @@ export abstract class UserListBase<T extends { id: number }> {
       title: 'users.change_plan_title',
       options,
       placeholder: 'users.select_plan',
-      confirmText: 'common.update'
+      confirmText: 'common.next'
     });
     if (!choice) return;
+    const plan = pool.find(p => String(p.id) === String(choice));
+    if (!plan) return;
 
-    this.svc.setPlan(this.resource, id, Number(choice)).subscribe({
+    // The new term starts today with the new plan's length; time left on the
+    // old plan is lost. Both end dates are shown before anything is sent.
+    const noEnd = this.i18n.translate('users.plan_no_end');
+    const oldEnd = current?.ends_at ? String(current.ends_at).slice(0, 10) : (current?.plan_id ? noEnd : this.i18n.translate('users.plan_default'));
+    const months = Number(plan.months);
+    let newEnd = noEnd;
+    if (months > 0) {
+      const d = new Date();
+      d.setMonth(d.getMonth() + months);
+      newEnd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    const ok = await this.dialog.confirm({
+      title: 'users.change_plan_confirm_title',
+      text: 'users.change_plan_confirm_text',
+      params: {
+        old: current?.plan_name ?? row?.plan?.name ?? '—',
+        plan: plan.name,
+        old_end: oldEnd,
+        new_end: newEnd
+      },
+      icon: 'warning',
+      confirmText: 'common.update'
+    });
+    if (!ok) return;
+
+    this.svc.setPlan(this.resource, id, plan.id).subscribe({
       next: () => { this.dialog.toast('success', 'users.plan_updated'); this.load(); },
       error: err => this.dialog.error('users.plan_failed', err.error?.message ?? 'dialog.try_again')
     });

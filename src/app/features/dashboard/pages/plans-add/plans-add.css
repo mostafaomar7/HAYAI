@@ -97,3 +97,5 @@
 .discount-preview b.after { color: #047857; }
 .discount-preview .sep { margin: 0 8px; color: #9CA3AF; }
 .discount-preview .muted { color: #6B7280; margin-inline-start: 6px; }
+.module-help { margin: 6px 0 0; font-size: 12px; color: #6B7280; line-height: 1.5; }
+.module-warn { margin: 6px 0 0; font-size: 12px; color: #B45309; background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 6px; padding: 6px 8px; line-height: 1.5; }
