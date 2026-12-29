@@ -252,3 +252,14 @@ tr.overdue td:first-child { box-shadow: inset 3px 0 0 #DC2626; }
 .record-view { font-size: 13px; }
 .record-view pre { white-space: pre-wrap; word-break: break-word; background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 6px; padding: 8px; font-size: 12px; direction: ltr; text-align: left; }
 .lead-card { border: 1px solid #E5E7EB; border-radius: 10px; padding: 12px 14px; }
+/* P4 */
+.check-row { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.check-row .checkbox { margin: 0; }
+.media-box { border: 1px dashed #D1D5DB; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.media-box img, .media-box video { max-width: 100%; max-height: 260px; border-radius: 6px; background: #000; }
+.media-flags span { display: inline-block; margin-inline-end: 6px; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 16px 20px; }
+.stat-tile { border: 1px solid #E5E7EB; border-radius: 10px; padding: 12px 14px; }
+.stat-tile .num { font-size: 24px; font-weight: 700; direction: ltr; unicode-bidi: isolate; }
+.stat-tile .lbl { color: #6B7280; font-size: 13px; }
+.missing-field input, .missing-field textarea { border-color: #DC2626 !important; }

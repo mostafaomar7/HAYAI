@@ -1745,6 +1745,109 @@ export class HayaiDoctorsService {
   snapshotFile(type: 'report' | 'prescription', id: number, reason: string, download = false): Observable<Blob> {
     return this.http.post(`${this.api.baseUrl}${BASE}/snapshots/${type}/${id}/break-glass/file`, download ? { reason, download: true } : { reason }, { responseType: 'blob' });
   }
+  // ---- P4 C: clinical lists (follow-up checks, symptoms, milestones)
+  catalogueItems(query: HdQuery): Observable<PagedResult<HdCatalogueItem>> { return this.api.getPaged<HdCatalogueItem>(`${BASE}/content/catalogue-items`, clean(query)); }
+  catalogueItem(id: number): Observable<HdCatalogueItem> { return this.api.get<HdCatalogueItem>(`${BASE}/content/catalogue-items/${id}`); }
+  createCatalogueItem(body: Record<string, unknown>): Observable<HdCatalogueItem> { return this.api.post<HdCatalogueItem>(`${BASE}/content/catalogue-items`, body); }
+  updateCatalogueItem(id: number, body: Record<string, unknown>): Observable<HdCatalogueItem> { return this.api.patch<HdCatalogueItem>(`${BASE}/content/catalogue-items/${id}`, body); }
+  approveCatalogueItem(id: number): Observable<HdCatalogueItem> { return this.api.post<HdCatalogueItem>(`${BASE}/content/catalogue-items/${id}/approve`); }
+  archiveCatalogueItem(id: number): Observable<HdCatalogueItem> { return this.api.post<HdCatalogueItem>(`${BASE}/content/catalogue-items/${id}/archive`); }
+
+  // ---- P4 I: HAYAI exercise library (multipart: name, regions, how-to, a photo and a video)
+  exerciseItems(query: HdQuery): Observable<PagedResult<HdExerciseItem>> { return this.api.getPaged<HdExerciseItem>(`${BASE}/content/exercise-items`, clean(query)); }
+  exerciseItem(id: number): Observable<HdExerciseItem> { return this.api.get<HdExerciseItem>(`${BASE}/content/exercise-items/${id}`); }
+  createExerciseItem(form: FormData): Observable<HdExerciseItem> { return this.api.postMultipart<HdExerciseItem>(`${BASE}/content/exercise-items`, form); }
+  /** The POST mirror of PATCH, so files can go with it. */
+  updateExerciseItem(id: number, form: FormData): Observable<HdExerciseItem> { return this.api.postMultipart<HdExerciseItem>(`${BASE}/content/exercise-items/${id}/update`, form); }
+  approveExerciseItem(id: number): Observable<HdExerciseItem> { return this.api.post<HdExerciseItem>(`${BASE}/content/exercise-items/${id}/approve`); }
+  archiveExerciseItem(id: number): Observable<HdExerciseItem> { return this.api.post<HdExerciseItem>(`${BASE}/content/exercise-items/${id}/archive`); }
+  /** The protected photo or video, through the auth interceptor. */
+  exerciseMedia(id: number, kind: 'image' | 'video'): Observable<Blob> {
+    return this.http.get(`${this.api.baseUrl}${BASE}/content/exercise-items/${id}/media/${kind}`, { responseType: 'blob' });
+  }
+
+  // ---- P4 D: smart device counts (no patient, no value, no device name)
+  deviceStats(): Observable<HdDeviceStats> { return this.api.get<HdDeviceStats>(`${BASE}/devices/stats`); }
+}
+
+// ---------------------------------------------------------------- P4 types
+
+export const HD_CATALOGUE_KINDS = ['followup_check', 'symptom', 'milestone'] as const;
+export type HdCatalogueKind = typeof HD_CATALOGUE_KINDS[number];
+/** Groups per kind; a symptom has none. */
+export const HD_CATALOGUE_GROUPS: Record<HdCatalogueKind, readonly string[]> = {
+  followup_check: ['complication', 'preventive', 'chronic', 'vaccination', 'other'],
+  symptom: [],
+  milestone: ['motor', 'language', 'social', 'cognitive', 'other']
+};
+/** Contexts: symptoms only. */
+export const HD_SYMPTOM_CONTEXTS = ['cycle', 'pregnancy', 'general'] as const;
+/** The source text every P4 seed row carries. */
+export const HD_P4_SEED_SOURCE = 'HAYAI P4 structure (awaiting medical team approval)';
+
+export interface HdCatalogueItem {
+  id: number;
+  kind: HdCatalogueKind | string;
+  kind_label?: string;
+  key: string;
+  name?: string;
+  name_en: string;
+  name_ar: string;
+  group: string | null;
+  group_label?: string | null;
+  contexts: string[] | null;
+  context_labels?: string[] | null;
+  specialty_keys: string[] | null;
+  sort_order: number;
+  source: string | null;
+  source_ref: string | null;
+  approval_status: HdApproval;
+  approval_status_label?: string;
+  editor_user_ids?: number[];
+  created_by: number | null;
+  updated_by?: number | null;
+  approved_by: number | null;
+  approved_at: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HdExerciseItem {
+  id: number;
+  scope?: string;
+  name?: string;
+  name_en: string | null;
+  name_ar: string | null;
+  body_regions: { key: string; label?: string }[];
+  instructions?: string | null;
+  instructions_en: string | null;
+  instructions_ar: string | null;
+  has_image: boolean;
+  has_video: boolean;
+  image_url?: string | null;
+  video_url?: string | null;
+  approval_status: HdApproval;
+  approval_status_label?: string;
+  approved_at: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+  source: string | null;
+  source_ref: string | null;
+  created_by: number | null;
+  updated_by: number | null;
+  approved_by: number | null;
+  /** A draft the signed-in admin wrote none of: the only time Approve shows. */
+  approvable_by_me: boolean;
+}
+
+export const HD_DEVICE_STATUSES = ['not_connected', 'connected', 'disconnected', 'unavailable'] as const;
+export interface HdDeviceStats {
+  connections: { platform: string; platform_label?: string; statuses: Partial<Record<string, number>> }[];
+  phones: { android_reported: number; without_google_services: number; health_connect_unavailable: number };
+  readings: { metric: string; metric_label?: string; last_7_days: number; last_30_days: number }[];
+  generated_at: string;
 }
 
 /** Drops empty filters; booleans go as 1 / 0, the way the API reads them. */

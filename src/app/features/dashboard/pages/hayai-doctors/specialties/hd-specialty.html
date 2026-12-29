@@ -252,6 +252,14 @@
               </label>
               @if (capHelp.includes(c.key)) { <span class="hint cap-help" [attr.data-cap-help]="c.key">{{ 'hd.sp.cap_help.' + c.key | t }}</span> }
               @if (capUses.includes(c.key)) { <span class="hint cap-help" [attr.data-cap-uses]="c.key">{{ 'hd.sp.cap_uses.' + c.key | t }}</span> }
+              @if (capOn(c.key); as on) { <span class="hint cap-help" [attr.data-cap-on]="c.key">{{ on | t }}</span> }
+              @if (c.key === 'medical_file_access' && list('data_types').length) {
+                <span class="hint cap-help" data-data-types>{{ 'hd.sp.data_types' | t }}
+                  @for (d of list('data_types'); track d.key) {
+                    <span class="chip-btn" style="margin:1px" [attr.data-type]="d.key" [attr.data-unavailable]="d.available === false ? '' : null" [style.opacity]="d.available === false ? 0.5 : 1">{{ pick(d) }}@if (d.available === false) { · {{ 'hd.sp.not_available_yet' | t }} }</span>
+                  }
+                </span>
+              }
               </div>
             }
           </div>

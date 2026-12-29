@@ -533,6 +533,23 @@ export const DASHBOARD_ROUTES: Routes = [
     data: { title: 'menu.hd.handovers' },
     loadComponent: () => import('./pages/hayai-doctors/handovers/hd-handovers').then(m => m.HdHandoversPage)
   },
+  // HAYAI Doctors phase 4 (2026-12-27): the clinical lists and the exercise
+  // library are `hayai_doctors_content`; device counts `hayai_doctors`.
+  {
+    path: 'hayai-doctors/clinical-lists',
+    data: { title: 'menu.hd.clinical_lists' },
+    loadComponent: () => import('./pages/hayai-doctors/content/hd-catalogue').then(m => m.HdCataloguePage)
+  },
+  {
+    path: 'hayai-doctors/exercises',
+    data: { title: 'menu.hd.exercises' },
+    loadComponent: () => import('./pages/hayai-doctors/content/hd-exercises').then(m => m.HdExercisesPage)
+  },
+  {
+    path: 'hayai-doctors/devices',
+    data: { title: 'menu.hd.devices' },
+    loadComponent: () => import('./pages/hayai-doctors/devices/hd-devices').then(m => m.HdDevicesPage)
+  },
   {
     path: 'account-deletion-requests',
     data: { title: 'deletion_requests.title' },

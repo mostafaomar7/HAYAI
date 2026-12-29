@@ -29,7 +29,14 @@ type Tab = 'general' | 'eligibility' | 'capabilities' | 'placements' | 'assistan
 
 /** The four capabilities that change what the apps can do from phase 1B (help text on the switch). */
 /** P3: what each existing switch also turns off in the phase-3 tools. */
-const CAP_USES = ['reports', 'medical_file_access', 'requests', 'realtime_chat', 'team_management'];
+const CAP_USES = ['reports', 'medical_file_access', 'requests', 'realtime_chat', 'team_management', 'tracking_access', 'dynamic_assessment'];
+/** P4: what a capability also opens on one specialty (`hd.sp.cap_on.<specialty>.<capability>`). */
+const CAP_ON: Record<string, string[]> = {
+  pregnancy_care: ['medical_file_access'],
+  womens_health: ['medical_file_access'],
+  physiotherapy_rehabilitation: ['care_plan_builder', 'progress_monitoring'],
+  family_medicine: ['my_patients', 'follow_up_management', 'reports']
+};
 const CAP_HELP = ['realtime_chat', 'smart_chatbot', 'scheduled_messages', 'follow_up_management'];
 
 const TEXT_FIELDS = [
@@ -78,6 +85,11 @@ export class HdSpecialtyPage extends HdPage {
   readonly textFields = TEXT_FIELDS;
   readonly capHelp = CAP_HELP;
   readonly capUses = CAP_USES;
+  /** The extra line for this specialty and capability, or null. */
+  capOn(cap: string): string | null {
+    const key = this.sp()?.key ?? '';
+    return (CAP_ON[key] ?? []).includes(cap) ? `hd.sp.cap_on.${key}.${cap}` : null;
+  }
   readonly tabs: Tab[] = ['general', 'eligibility', 'capabilities', 'placements', 'assistant', 'timeline', 'plans', 'ratings', 'medical_updates', 'packages', 'teams', 'invitations'];
 
   /** The `smart_chatbot` capability as saved: off means no assistant whatever part A says. */

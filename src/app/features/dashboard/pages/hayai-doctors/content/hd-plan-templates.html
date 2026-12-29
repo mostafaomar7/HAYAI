@@ -58,7 +58,7 @@
                 <td>{{ catName(t.category, t.category_label) }}</td>
                 <td>{{ specName(t.care_specialty_id) }}</td>
                 <td class="num">{{ t.duration_days ? ('hd.pk.n_days' | t : { n: t.duration_days }) : '—' }}</td>
-                <td><span class="pill" [ngClass]="'pill-' + t.approval_status">{{ 'hd.pw.st.' + t.approval_status | t }}</span></td>
+                <td><span class="pill" [ngClass]="'pill-' + t.approval_status">{{ 'hd.pw.st.' + t.approval_status | t }}</span>@if (t.approval_status === 'draft') { <span class="sub" data-badge="review">{{ 'hd.cat.awaiting_review' | t }}</span> }</td>
                 <td class="num">{{ num(t.usage_count) }}</td>
                 <td class="nowrap"><bdi dir="ltr">{{ when(t.updated_at) }}</bdi></td>
                 <td>

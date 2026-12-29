@@ -132,7 +132,7 @@ import { HdPage } from '../hd-shared';
               <ol class="timeline" data-events>
                 @for (x of p.events ?? []; track x.id) {
                   <li>
-                    <div class="tl-head"><strong>{{ x.action_label || x.action }}</strong> <bdi dir="ltr" class="hint">{{ when(x.at) }}</bdi></div>
+                    <div class="tl-head"><strong [attr.data-action]="x.action">{{ evName(x.action, x.action_label) }}</strong> <bdi dir="ltr" class="hint">{{ when(x.at) }}</bdi></div>
                     <div class="hint">{{ x.actor_name || '—' }}@if (x.actor_role) { · {{ x.actor_role }} }</div>
                   </li>
                 } @empty { <li class="hint">—</li> }
@@ -146,6 +146,12 @@ import { HdPage } from '../hd-shared';
   styleUrls: ['../../website/shared/website.shared.css', '../hd.css']
 })
 export class HdPlansPage extends HdPage {
+  /** Our label for the actions we know (`hd.cp.ev.<action>`), the server's otherwise. */
+  evName(action: string, apiLabel?: string | null): string {
+    const k = 'hd.cp.ev.' + action;
+    const t = this.i18n.translate(k);
+    return t !== k ? t : (apiLabel || action);
+  }
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 

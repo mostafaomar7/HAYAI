@@ -1,0 +1,212 @@
+<div class="page-container">
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ 'hd.ex.title' | t }}</h2>
+        <p class="sub">{{ 'hd.ex.subtitle' | t }}</p>
+      </div>
+      <div class="actions-area filters">
+        <label class="field">
+          <span>{{ 'hd.ex.region' | t }}</span>
+          <select data-filter="region" (change)="setRegion($any($event.target).value)">
+            <option value="">{{ 'common.all' | t }}</option>
+            @for (r of regions(); track r.key) { <option [value]="r.key" [selected]="region() === r.key">{{ pick(r, 'label') }}</option> }
+          </select>
+        </label>
+        <label class="field">
+          <span>{{ 'common.search' | t }}</span>
+          <input type="search" maxlength="100" data-filter="q" [value]="q()" (change)="setQ($any($event.target).value)" />
+        </label>
+        @if (canManage()) { <button class="btn-primary" data-act="new-exercise" (click)="open('new')">{{ 'hd.ex.add' | t }}</button> }
+      </div>
+    </div>
+
+    <div class="quick-ranges" style="padding:12px 20px 0">
+      @for (t of tabs; track t) {
+        <button type="button" class="chip-btn" [attr.data-tab]="t" [class.on]="tab() === t" (click)="setTab(t)">{{ 'hd.pw.tab.' + t | t }}</button>
+      }
+    </div>
+    <div class="notice info" style="margin:12px 20px 0" data-note="library">{{ 'hd.ex.note' | t }}</div>
+
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ 'hd.ex.col.name' | t }}</th>
+            <th>{{ 'hd.ex.regions' | t }}</th>
+            <th>{{ 'hd.ex.media' | t }}</th>
+            <th>{{ 'hd.fi.source' | t }}</th>
+            <th>{{ 'common.status' | t }}</th>
+            <th>{{ 'common.updated_at' | t }}</th>
+            <th>{{ 'common.actions' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="table-hint">{{ 'common.loading' | t }}</td></tr>
+          } @else if (failed()) {
+            <tr><td colspan="7" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="load()">{{ 'common.retry' | t }}</button></td></tr>
+          } @else {
+            @for (r of items(); track r.id) {
+              <tr [attr.data-exercise]="r.id">
+                <td class="name-cell">{{ name(r) }}</td>
+                <td class="text-cell">{{ regionsText(r) }}</td>
+                <td class="media-flags" data-col="media">
+                  <span [attr.data-has]="r.has_image ? 'image' : null">{{ (r.has_image ? 'hd.ex.has_image' : 'hd.ex.no_image') | t }}</span>
+                  <span [attr.data-has]="r.has_video ? 'video' : null">{{ (r.has_video ? 'hd.ex.has_video' : 'hd.ex.no_video') | t }}</span>
+                </td>
+                <td class="text-cell">@if (r.source) { {{ r.source }}<span class="sub">{{ r.source_ref || ('hd.fi.no_ref' | t) }}</span> } @else { <span class="warn-num">{{ 'hd.fi.no_source' | t }}</span> }</td>
+                <td><span class="pill" [ngClass]="'pill-' + r.approval_status">{{ 'hd.pw.st.' + r.approval_status | t }}</span></td>
+                <td class="nowrap"><bdi dir="ltr">{{ when(r.updated_at) }}</bdi></td>
+                <td>
+                  <div class="row-actions">
+                    <button class="link-btn" data-act="edit" (click)="open(r)">{{ (canManage() && r.approval_status !== 'archived' ? 'common.edit' : 'common.view') | t }}</button>
+                    @if (canApprove(r)) { <button class="link-btn" data-act="approve" (click)="approve(r)">{{ 'common.approve' | t }}</button> }
+                    @else if (approveBlocked(r)) { <button class="link-btn" data-act="approve" disabled [title]="'hd.ex.self_hint' | t">{{ 'common.approve' | t }}</button> }
+                    @if (canManage() && r.approval_status !== 'archived') { <button class="link-btn danger" data-act="archive" (click)="archive(r)">{{ 'hd.pw.archive' | t }}</button> }
+                  </div>
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="7" class="table-hint">{{ 'hd.ex.empty' | t }}</td></tr> }
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination [page]="page()" [perPage]="perPage" [total]="total()" (pageChange)="goToPage($event)" />
+  </div>
+</div>
+
+@if (editing() || editLoading()) {
+  @let ed = editing();
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal wide" style="max-width:880px" (click)="$event.stopPropagation()" data-modal="exercise">
+      <div class="modal-head">
+        <h3>
+          @if (ed === 'new') { {{ 'hd.ex.add' | t }} }
+          @else if (ed) {
+            {{ name(ed) }} <span class="mono-key" dir="ltr">#{{ ed.id }}</span>
+            <span class="pill" [ngClass]="'pill-' + ed.approval_status" data-status>{{ 'hd.pw.st.' + ed.approval_status | t }}</span>
+          }
+        </h3>
+        <button class="modal-close" (click)="close()">×</button>
+      </div>
+      <div class="modal-body">
+        @if (editLoading() || !form()) {
+          <p class="table-hint">{{ 'common.loading' | t }}</p>
+        } @else {
+          @let f = form()!;
+          @if (ed && ed !== 'new') {
+            @if (ed.approval_status === 'approved' && canManage()) { <div class="notice warn" data-note="back-to-draft">{{ 'hd.ex.back_to_draft_text' | t }}</div> }
+            @else if (ed.approval_status === 'archived') { <div class="notice info" data-note="archived">{{ 'hd.ex.archived_note' | t }}</div> }
+            @if (approveBlocked(ed)) { <div class="notice info" data-note="self">{{ 'hd.ex.self_hint' | t }}</div> }
+          }
+          @if (limited()) { <div class="form-error" data-error="rate">{{ 'hd.cat.err.rate' | t : { n: limited() } }}</div> }
+          @if (missing().length) { <div class="form-error" data-error="incomplete">{{ 'hd.code.EXERCISE_ITEM_INCOMPLETE' | t }}</div> }
+
+          <fieldset [disabled]="readOnly()" style="border:0;padding:0;margin:0">
+            <div class="two-col">
+              <div class="form-group" [class.missing-field]="isMissing('name_en')">
+                <label>{{ 'hd.fi.name_en' | t }}</label>
+                <input type="text" dir="ltr" maxlength="160" data-f="name_en" [value]="f.name_en" (input)="set('name_en', $any($event.target).value)" />
+                @if (err('name_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group" [class.missing-field]="isMissing('name_ar')">
+                <label>{{ 'hd.fi.name_ar' | t }}</label>
+                <input type="text" dir="rtl" maxlength="160" data-f="name_ar" [value]="f.name_ar" (input)="set('name_ar', $any($event.target).value)" />
+                @if (err('name_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            </div>
+            <span class="hint block" style="margin:-4px 0 10px">{{ 'hd.ex.names_hint' | t }}</span>
+
+            <div class="form-group" data-f="body_regions">
+              <label>{{ 'hd.ex.regions' | t }}</label>
+              <div class="check-row">
+                @for (r of regions(); track r.key) {
+                  <label class="checkbox"><input type="checkbox" [attr.data-region]="r.key" [checked]="f.body_regions.includes(r.key)" (change)="toggleRegion(r.key, $any($event.target).checked)" /> {{ pick(r, 'label') }}</label>
+                }
+                @for (k of unknownRegions(f); track k) {
+                  <label class="checkbox"><input type="checkbox" [attr.data-region]="k" checked (change)="toggleRegion(k, $any($event.target).checked)" /> <span class="mono-key" dir="ltr">{{ k }}</span></label>
+                }
+              </div>
+              @if (err('body_regions'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+
+            <div class="two-col">
+              <div class="form-group">
+                <label>{{ 'hd.ex.instructions_en' | t }}</label>
+                <textarea rows="5" dir="ltr" maxlength="4000" data-f="instructions_en" [value]="f.instructions_en" (input)="set('instructions_en', $any($event.target).value)"></textarea>
+                @if (err('instructions_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.ex.instructions_ar' | t }}</label>
+                <textarea rows="5" dir="rtl" maxlength="4000" data-f="instructions_ar" [value]="f.instructions_ar" (input)="set('instructions_ar', $any($event.target).value)"></textarea>
+                @if (err('instructions_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            </div>
+            <span class="hint block" style="margin:-4px 0 10px" data-hint="no-dose">{{ 'hd.ex.instructions_hint' | t }}</span>
+
+            <div class="two-col">
+              <div class="media-box" data-box="image">
+                <strong>{{ 'hd.ex.image' | t }}</strong>
+                @if (ed && ed !== 'new' && ed.has_image && !removeImage()) {
+                  @if (preview().image; as u) { <img [src]="u" alt="" data-preview="image" /> }
+                  @else { <button type="button" class="link-btn" data-act="show-image" [disabled]="previewLoading() === 'image'" (click)="showMedia('image')">{{ (previewLoading() === 'image' ? 'common.loading' : 'hd.ex.show_image') | t }}</button> }
+                  @if (previewError() === 'image') { <span class="field-error" data-error="media">{{ 'hd.ex.err.media' | t }}</span> }
+                }
+                @if (!readOnly()) {
+                  <input type="file" data-f="image" [accept]="imageAccept" (change)="pickFile('image', $any($event.target))" />
+                  <span class="hint">{{ 'hd.ex.image_hint' | t }}</span>
+                  @if (ed && ed !== 'new' && ed.has_image && !newImage()) {
+                    <label class="checkbox"><input type="checkbox" data-f="remove_image" [checked]="removeImage()" (change)="setRemove('image', $any($event.target).checked)" /> {{ 'hd.ex.remove_image' | t }}</label>
+                  }
+                }
+                @if (err('image'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="media-box" data-box="video">
+                <strong>{{ 'hd.ex.video' | t }}</strong>
+                @if (ed && ed !== 'new' && ed.has_video && !removeVideo()) {
+                  @if (preview().video; as u) { <video [src]="u" controls preload="metadata" data-preview="video"></video> }
+                  @else { <button type="button" class="link-btn" data-act="show-video" [disabled]="previewLoading() === 'video'" (click)="showMedia('video')">{{ (previewLoading() === 'video' ? 'common.loading' : 'hd.ex.show_video') | t }}</button> }
+                  @if (previewError() === 'video') { <span class="field-error" data-error="media">{{ 'hd.ex.err.media' | t }}</span> }
+                }
+                @if (!readOnly()) {
+                  <input type="file" data-f="video" [accept]="videoAccept" (change)="pickFile('video', $any($event.target))" />
+                  <span class="hint">{{ 'hd.ex.video_hint' | t }}</span>
+                  @if (ed && ed !== 'new' && ed.has_video && !newVideo()) {
+                    <label class="checkbox"><input type="checkbox" data-f="remove_video" [checked]="removeVideo()" (change)="setRemove('video', $any($event.target).checked)" /> {{ 'hd.ex.remove_video' | t }}</label>
+                  }
+                }
+                @if (err('video'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            </div>
+
+            <h4 class="sub-h" style="margin-top:12px">{{ 'hd.fi.source_h' | t }}</h4>
+            <div class="two-col">
+              <div class="form-group" [class.missing-field]="isMissing('source')">
+                <label>{{ 'hd.fi.source' | t }}</label>
+                <input type="text" maxlength="120" data-f="source" [value]="f.source" (input)="set('source', $any($event.target).value)" />
+                @if (err('source'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group" [class.missing-field]="isMissing('source_ref')">
+                <label>{{ 'hd.fi.source_ref' | t }}</label>
+                <input type="text" maxlength="500" data-f="source_ref" [value]="f.source_ref" (input)="set('source_ref', $any($event.target).value)" />
+                @if (err('source_ref'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            </div>
+            <span class="hint block">{{ 'hd.ex.source_hint' | t }}</span>
+          </fieldset>
+        }
+      </div>
+      <div class="modal-foot">
+        @if (ed && ed !== 'new' && form()) {
+          @if (canApprove(ed)) { <button class="btn-success" data-act="approve-modal" (click)="approve(ed)">{{ 'common.approve' | t }}</button> }
+          @else if (approveBlocked(ed)) { <button class="btn-success" data-act="approve-modal" disabled [title]="'hd.ex.self_hint' | t">{{ 'common.approve' | t }}</button> }
+          @if (canManage() && ed.approval_status !== 'archived') { <button class="btn-danger" data-act="archive-modal" (click)="archive(ed)">{{ 'hd.pw.archive' | t }}</button> }
+        }
+        <span style="flex:1"></span>
+        <button class="btn-secondary" (click)="close()">{{ (readOnly() ? 'common.close' : 'common.cancel') | t }}</button>
+        @if (!readOnly() && form()) { <button class="btn-primary" data-act="save-exercise" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button> }
+      </div>
+    </div>
+  </div>
+}
