@@ -1,0 +1,427 @@
+<div class="page-container">
+  <a class="link-btn" routerLink="/dashboard/hayai-doctors/sponsors" style="display:inline-block;margin-bottom:10px">{{ back() }} {{ 'hd.spn.title' | t }}</a>
+
+  @if (loading()) {
+    <div class="card"><p class="table-hint">{{ 'common.loading' | t }}</p></div>
+  } @else if (notFound()) {
+    <div class="card"><p class="table-hint" data-error="not-found">{{ 'hd.spn.not_found' | t }}</p></div>
+  } @else if (sp(); as s) {
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 data-f="title">{{ s.name || pick(s) }}</h2>
+          <p class="sub">{{ kindName(s.kind, s.kind_label) }} · <span class="pill" [ngClass]="'pill-' + s.status" data-f="status">{{ 'hd.spn.st.' + s.status | t }}</span> · {{ 'hd.pk.type.' + s.package_type | t }}</p>
+        </div>
+        @if (canManage()) {
+          <div class="actions-area">
+            @if (s.status === 'active') { <button class="btn-danger" data-act="suspend" [disabled]="busy()" (click)="setStatus(false)">{{ 'hd.spn.suspend' | t }}</button> }
+            @else { <button class="btn-success" data-act="activate" [disabled]="busy()" (click)="setStatus(true)">{{ 'hd.spn.activate' | t }}</button> }
+          </div>
+        }
+      </div>
+      @if (s.status === 'suspended') { <div class="notice warn" style="margin:0 20px 12px" data-note="suspended">{{ 'hd.spn.suspended_note' | t }}</div> }
+
+      <div class="tabs">
+        @for (t of tabs; track t) {
+          <button type="button" class="tab" [attr.data-tab]="t" [class.active]="tab() === t" (click)="setTab(t)">{{ 'hd.spn.tab.' + t | t }}</button>
+        }
+      </div>
+
+      <!-- ------------------------------------------------------------ details -->
+      @if (tab() === 'details') {
+        <div class="section">
+          @if (editForm(); as f) {
+            @if (editError(); as e) { <div class="form-error">{{ e | t }}</div> }
+            <div class="two-col">
+              <div class="form-group">
+                <label>{{ 'hd.fi.name_en' | t }} <span class="req">*</span></label>
+                <input type="text" dir="ltr" maxlength="200" data-f="name_en" [value]="f.name_en" (input)="setEdit('name_en', $any($event.target).value)" />
+                @if (editErr('name_en'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.fi.name_ar' | t }} <span class="req">*</span></label>
+                <input type="text" dir="rtl" maxlength="200" data-f="name_ar" [value]="f.name_ar" (input)="setEdit('name_ar', $any($event.target).value)" />
+                @if (editErr('name_ar'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            </div>
+            @if (s.kind === 'hospital') {
+              <div class="form-group" style="max-width:260px">
+                <label>{{ 'hd.spn.voucher_cap' | t }}</label>
+                <input type="number" min="0" max="100000" dir="ltr" data-f="voucher_cap" [value]="f.voucher_cap" (input)="setEdit('voucher_cap', $any($event.target).value)" />
+                <span class="hint">{{ 'hd.spn.voucher_cap_edit_hint' | t }}</span>
+                @if (editErr('voucher_cap'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            }
+            <div class="three-col">
+              <div class="form-group">
+                <label>{{ 'hd.spn.contact_name' | t }}</label>
+                <input type="text" maxlength="160" data-f="contact_name" [value]="f.contact_name" (input)="setEdit('contact_name', $any($event.target).value)" />
+                @if (editErr('contact_name'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.spn.contact_phone' | t }}</label>
+                <input type="tel" dir="ltr" maxlength="32" data-f="contact_phone" [value]="f.contact_phone" (input)="setEdit('contact_phone', $any($event.target).value)" />
+                @if (editErr('contact_phone'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.spn.contact_email' | t }}</label>
+                <input type="email" dir="ltr" maxlength="191" data-f="contact_email" [value]="f.contact_email" (input)="setEdit('contact_email', $any($event.target).value)" />
+                @if (editErr('contact_email'); as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            </div>
+            <div class="form-group">
+              <label>{{ 'hd.spn.notes' | t }}</label>
+              <textarea rows="3" maxlength="5000" data-f="notes" [value]="f.notes" (input)="setEdit('notes', $any($event.target).value)"></textarea>
+            </div>
+            <div class="row-actions">
+              <button class="btn-secondary" (click)="editForm.set(null)">{{ 'common.cancel' | t }}</button>
+              <button class="btn-primary" data-act="save-edit" [disabled]="busy()" (click)="saveEdit()">{{ 'common.save' | t }}</button>
+            </div>
+          } @else {
+            <dl class="kv" data-details>
+              <dt>{{ 'hd.fi.name_en' | t }}</dt><dd dir="ltr">{{ s.name_en }}</dd>
+              <dt>{{ 'hd.fi.name_ar' | t }}</dt><dd dir="rtl">{{ s.name_ar }}</dd>
+              <dt>{{ 'hd.spn.kind' | t }}</dt><dd>{{ kindName(s.kind, s.kind_label) }}</dd>
+              @if (s.kind === 'hospital') {
+                <dt>{{ 'hd.spn.hospital' | t }}</dt><dd>{{ s.hospital_name || '—' }} <span class="hint">#{{ s.hospital_id }}</span></dd>
+                <dt>{{ 'hd.spn.voucher_cap' | t }}</dt><dd data-f="voucher_cap">{{ s.voucher_cap }}<div class="hint">{{ 'hd.spn.voucher_cap_hint' | t }}</div></dd>
+              }
+              @if (s.kind === 'insurance') { <dt>{{ 'hd.spn.insurer' | t }}</dt><dd>{{ s.insurance_provider_name || '—' }} <span class="hint">#{{ s.insurance_provider_id }}</span></dd> }
+              <dt>{{ 'hd.spn.contact_h' | t }}</dt>
+              <dd>{{ s.contact_name || '—' }}@if (s.contact_phone) { · <bdi dir="ltr">{{ s.contact_phone }}</bdi> }@if (s.contact_email) { · <bdi dir="ltr">{{ s.contact_email }}</bdi> }<div class="hint">{{ 'hd.spn.admin_only' | t }}</div></dd>
+              <dt>{{ 'hd.spn.notes' | t }}</dt><dd class="pre-wrap">{{ s.notes || '—' }}</dd>
+              <dt>{{ 'common.created_at' | t }}</dt><dd><bdi dir="ltr">{{ when(s.created_at) }}</bdi></dd>
+              <dt>{{ 'common.updated_at' | t }}</dt><dd><bdi dir="ltr">{{ when(s.updated_at) }}</bdi></dd>
+            </dl>
+            @if (canManage()) { <button class="btn-secondary" style="margin-top:12px" data-act="edit" (click)="startEdit()">{{ 'common.edit' | t }}</button> }
+          }
+        </div>
+      }
+
+      <!-- ----------------------------------------------------------- packages -->
+      @if (tab() === 'packages') {
+        <div class="section">
+          <div class="section-head">
+            <p class="hint">{{ 'hd.spn.packages_note' | t }}</p>
+            @if (canManage() && s.status === 'active') {
+              <a class="btn-primary" data-act="new-package" routerLink="/dashboard/hayai-doctors/packages" [queryParams]="newPackageLink()">{{ 'hd.spn.new_package' | t }}</a>
+            }
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>{{ 'hd.pk.package' | t }}</th><th>{{ 'hd.sp.specialty' | t }}</th><th>{{ 'hd.pk.price' | t }}</th><th>{{ 'hd.pk.on_sale' | t }}</th></tr></thead>
+              <tbody>
+                @if (packagesLoading()) { <tr><td colspan="4" class="table-hint">{{ 'common.loading' | t }}</td></tr> }
+                @else if (packagesFailed()) { <tr><td colspan="4" class="table-hint">{{ 'hd.load_failed' | t }}</td></tr> }
+                @else {
+                  @for (p of packages(); track p.id) {
+                    <tr [attr.data-package]="p.id">
+                      <td><a [routerLink]="'/dashboard/hayai-doctors/packages'" [queryParams]="{ open: p.id }">{{ pick(p) }}</a></td>
+                      <td>{{ p.specialty ? pick(p.specialty) : '—' }}</td>
+                      <td class="num">{{ money(p.price, p.currency) }}</td>
+                      <td>{{ (p.is_active ? 'common.on' : 'common.off') | t }}</td>
+                    </tr>
+                  } @empty { <tr><td colspan="4" class="table-hint">{{ 'hd.spn.no_packages' | t }}</td></tr> }
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+
+      <!-- -------------------------------------------------------------- codes -->
+      @if (tab() === 'codes') {
+        <div class="section filters" style="border-top:0">
+          <label class="field"><span>{{ 'common.status' | t }}</span>
+            <select data-filter="v-status" (change)="setVf('status', $any($event.target).value)">
+              <option value="">{{ 'common.all' | t }}</option>
+              @for (st of voucherStatuses; track st) { <option [value]="st" [selected]="vf().status === st">{{ 'hd.spn.vs.' + st | t }}</option> }
+            </select>
+          </label>
+          <label class="field"><span>{{ 'hd.pk.package' | t }}</span>
+            <select data-filter="v-package" (change)="setVf('package_id', $any($event.target).value)">
+              <option value="">{{ 'common.all' | t }}</option>
+              @for (p of packages(); track p.id) { <option [value]="p.id" [selected]="vf().package_id === '' + p.id">{{ pick(p) }}</option> }
+            </select>
+          </label>
+          <label class="field"><span>{{ 'hd.spn.batch' | t }}</span>
+            <input type="search" dir="ltr" maxlength="36" data-filter="v-batch" [value]="vf().batch_id" (change)="setVf('batch_id', $any($event.target).value)" />
+          </label>
+          @if (canManage()) {
+            <button class="btn-primary" data-act="issue" [disabled]="s.status !== 'active'" [title]="s.status !== 'active' ? ('hd.code.SPONSOR_SUSPENDED' | t) : ''" (click)="openIssue()">{{ 'hd.spn.issue' | t }}</button>
+          }
+        </div>
+        @if (vBatchError()) { <div class="notice error" style="margin:0 20px 12px" data-error="batch">{{ 'hd.spn.err.batch' | t }}</div> }
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ 'hd.spn.code' | t }}</th><th>{{ 'hd.pk.package' | t }}</th><th>{{ 'common.status' | t }}</th>
+                <th>{{ 'hd.spn.issued_by' | t }}</th><th>{{ 'hd.spn.dates' | t }}</th><th>{{ 'hd.spn.used_by' | t }}</th><th>{{ 'common.actions' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (vLoading()) { <tr><td colspan="7" class="table-hint">{{ 'common.loading' | t }}</td></tr> }
+              @else if (vFailed()) { <tr><td colspan="7" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="loadVouchers()">{{ 'common.retry' | t }}</button></td></tr> }
+              @else {
+                @for (v of vouchers(); track v.id) {
+                  <tr [attr.data-voucher]="v.id">
+                    <td class="nowrap"><bdi dir="ltr" class="mono-key">····-{{ v.code_last4 }}</bdi>
+                      @if (v.is_bound_to_phone) { <span class="sub">{{ 'hd.spn.bound_phone' | t }}</span> }
+                      @if (v.is_bound_to_discharge) { <span class="sub">{{ 'hd.spn.bound_discharge' | t }}</span> }
+                    </td>
+                    <td>{{ v.package?.title || '—' }}</td>
+                    <td><span class="pill" [ngClass]="'pill-' + v.status" data-col="v-status">{{ 'hd.spn.vs.' + v.status | t }}</span>
+                      @if (v.revoked_at && v.status === 'redeemed') { <span class="sub">{{ 'hd.spn.revoked_after_use' | t }}</span> }
+                      @else if (v.status === 'issued' && v.state === 'closed') { <span class="sub">{{ 'hd.spn.past_expiry' | t }}</span> }
+                    </td>
+                    <td>{{ 'hd.spn.by.' + v.issued_by | t }}</td>
+                    <td class="nowrap"><bdi dir="ltr">{{ when(v.issued_at) }}</bdi><span class="sub">{{ 'hd.spn.expires' | t }} <bdi dir="ltr">{{ when(v.expires_at) }}</bdi></span>
+                      @if (v.redeemed_at) { <span class="sub">{{ 'hd.spn.vs.redeemed' | t }} <bdi dir="ltr">{{ when(v.redeemed_at) }}</bdi></span> }
+                      @if (v.revoked_at) { <span class="sub">{{ 'hd.spn.vs.revoked' | t }} <bdi dir="ltr">{{ when(v.revoked_at) }}</bdi></span> }
+                    </td>
+                    <td>@if (v.care_subscription_id) { <a data-act="open-sub" routerLink="/dashboard/hayai-doctors/subscriptions" [queryParams]="{ open: v.care_subscription_id }">#{{ v.care_subscription_id }}</a> } @else { — }</td>
+                    <td>@if (canManage() && revocable(v)) { <button class="link-btn danger" data-act="revoke" (click)="revoke(v)">{{ 'hd.spn.revoke' | t }}</button> }</td>
+                  </tr>
+                } @empty { <tr><td colspan="7" class="table-hint">{{ 'hd.spn.no_codes' | t }}</td></tr> }
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination [page]="vPage()" [perPage]="20" [total]="vTotal()" (pageChange)="vPage.set($event); loadVouchers()" />
+      }
+
+      <!-- ------------------------------------------------------------- report -->
+      @if (tab() === 'report') {
+        <div class="section filters" style="border-top:0">
+          <label class="field"><span>{{ 'hd.spn.month' | t }}</span>
+            <select data-filter="month" [disabled]="rLoading()" (change)="loadReport($any($event.target).value)">
+              @for (m of months(); track m) { <option [value]="m" [selected]="month() === m">{{ m }}</option> }
+            </select>
+          </label>
+          <button class="btn-secondary" data-act="csv" [disabled]="csvBusy() || !report()" (click)="downloadCsv()">{{ 'hd.spn.download_csv' | t }}</button>
+        </div>
+        @if (rError(); as e) { <div class="notice error" style="margin:0 20px 12px" data-error="report">{{ e | t }}</div> }
+        @if (rLoading()) { <p class="table-hint">{{ 'common.loading' | t }}</p> }
+        @else if (report(); as r) {
+          <div class="section" data-panel="sponsor">
+            <h3>{{ 'hd.spn.sponsor_figures' | t }}</h3>
+            <p class="hint">{{ 'hd.spn.period' | t : { from: r.period.from, to: r.period.to } }} · {{ 'hd.spn.min_group' | t : { n: r.min_group } }}@if (r.published_at) { · {{ 'hd.spn.published' | t }} <bdi dir="ltr">{{ when(r.published_at) }}</bdi> }</p>
+            <div class="stat-grid">
+              @for (k of ['issued', 'redeemed', 'expired', 'revoked']; track k) {
+                <div class="stat-tile" [attr.data-count]="k" [class.is-hidden]="isHidden($any(r.vouchers)[k])">
+                  <div class="lbl">{{ 'hd.spn.rv.' + k | t }}</div>
+                  <div class="num"><bdi dir="ltr">{{ small($any(r.vouchers)[k]) }}</bdi></div>
+                </div>
+              }
+              <div class="stat-tile" data-count="started" [class.is-hidden]="isHidden(r.subscriptions.started)">
+                <div class="lbl">{{ 'hd.spn.started' | t }}</div>
+                <div class="num"><bdi dir="ltr">{{ small(r.subscriptions.started) }}</bdi></div>
+              </div>
+            </div>
+            <h4 class="sub-h" style="margin-top:12px">{{ 'hd.spn.by_package' | t }}</h4>
+            <table class="data-table">
+              <tbody>
+                @for (row of r.by_package; track $index) {
+                  <tr data-by-package>
+                    <td>{{ row.package ? row.package.title + (row.specialty ? ' (' + row.specialty.name + ')' : '') : ('hd.spn.other_packages' | t) }}</td>
+                    <td class="num"><bdi dir="ltr">{{ small(row.started) }}</bdi></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="2" class="table-hint" data-by-package-empty>{{ (r.by_package_suppressed ? 'hd.spn.hidden' : 'hd.spn.no_started') | t : { n: r.min_group } }}</td></tr>
+                }
+              </tbody>
+            </table>
+            <p class="hint" style="margin-top:8px">{{ 'hd.spn.send_csv_note' | t }}</p>
+          </div>
+          @if (r.internal; as i) {
+            <div class="section internal-panel" data-panel="internal">
+              <h3>{{ 'hd.spn.internal' | t }} <span class="pill pill-suspended">{{ 'hd.spn.hayai_only' | t }}</span></h3>
+              <div class="notice warn" data-note="internal">{{ i18n.lang() === 'ar' ? ('hd.spn.internal_notice' | t) : (i.notice || ('hd.spn.internal_notice' | t)) }}</div>
+              <p class="hint">{{ 'hd.spn.as_of' | t }} <bdi dir="ltr">{{ when(i.as_of) }}</bdi></p>
+              <div class="stat-grid">
+                @for (k of ['issued', 'redeemed', 'expired', 'revoked']; track k) {
+                  <div class="stat-tile" [attr.data-internal]="k"><div class="lbl">{{ 'hd.spn.rv.' + k | t }}</div><div class="num">{{ i.vouchers[k] ?? 0 }}</div></div>
+                }
+                @for (k of ['started', 'started_without_code', 'ended', 'cancelled', 'active_now']; track k) {
+                  <div class="stat-tile" [attr.data-internal]="k"><div class="lbl">{{ 'hd.spn.is.' + k | t }}</div><div class="num">{{ i.subscriptions[k] ?? 0 }}</div></div>
+                }
+                @for (k of ['consultations_used', 'plan_reviews_used', 'messages_used']; track k) {
+                  <div class="stat-tile" [attr.data-internal]="k"><div class="lbl">{{ 'hd.spn.iu.' + k | t }}</div><div class="num">{{ i.usage[k] ?? 0 }}</div></div>
+                }
+                <div class="stat-tile" data-internal="due"><div class="lbl">{{ 'hd.spn.due' | t }}</div><div class="num">{{ money(i.amounts.due, i.amounts.currency) }}</div></div>
+                <div class="stat-tile" data-internal="settled"><div class="lbl">{{ 'hd.spn.settled' | t }}</div><div class="num">{{ money(i.amounts.settled, i.amounts.currency) }}</div></div>
+              </div>
+              @if (i.by_package.length) {
+                <table class="data-table" style="margin-top:12px">
+                  <tbody>
+                    @for (row of i.by_package; track $index) {
+                      <tr><td>{{ row.package?.title || ('hd.spn.other_packages' | t) }}@if (row.specialty) { ({{ row.specialty.name }}) }</td><td class="num">{{ row.started }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              }
+            </div>
+          }
+        }
+      }
+
+      <!-- ------------------------------------------------------------- settle -->
+      @if (tab() === 'settle') {
+        <div class="notice warn" style="margin:12px 20px 0" data-note="bill-private">{{ 'hd.spn.bill_private' | t }}</div>
+        <div class="section filters" style="border-top:0">
+          <label class="field"><span>{{ 'hd.spn.up_to' | t }}</span><input type="date" dir="ltr" data-filter="to" [value]="to()" (change)="setTo($any($event.target).value)" /></label>
+          @if (uMeta(); as m) {
+            <span class="hint" data-meta>{{ 'hd.spn.unsettled_meta' | t : { count: m.count, shown: m.shown, total: money(m.total, m.currency) } }}</span>
+          }
+        </div>
+        @if (uMeta(); as m) { @if (m.count > m.shown) { <div class="notice info" style="margin:0 20px 12px" data-note="parts">{{ 'hd.spn.settle_in_parts' | t : { n: m.shown } }}</div> } }
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>@if (canManage()) { <input type="checkbox" data-act="choose-all" [checked]="allChosen()" (change)="toggleAll($any($event.target).checked)" /> }</th>
+                <th>{{ 'hd.spn.subscription' | t }}</th><th>{{ 'hd.pk.package' | t }}</th><th>{{ 'common.status' | t }}</th><th>{{ 'hd.spn.started_at' | t }}</th><th>{{ 'hd.sb.amount' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (uLoading()) { <tr><td colspan="6" class="table-hint">{{ 'common.loading' | t }}</td></tr> }
+              @else if (uFailed()) { <tr><td colspan="6" class="table-hint">{{ 'hd.load_failed' | t }} <button class="link-btn" (click)="loadUnsettled()">{{ 'common.retry' | t }}</button></td></tr> }
+              @else {
+                @for (u of unsettled(); track u.subscription_id) {
+                  <tr [attr.data-unsettled]="u.subscription_id" [class.overdue]="refused().has(u.subscription_id)" [attr.data-refused]="refused().has(u.subscription_id) ? 1 : null">
+                    <td>@if (canManage()) { <input type="checkbox" [attr.data-choose]="u.subscription_id" [checked]="chosen().has(u.subscription_id)" (change)="toggleRow(u.subscription_id, $any($event.target).checked)" /> }</td>
+                    <td class="num">@if (u.account_deleted) { #{{ u.subscription_id }} } @else { <a routerLink="/dashboard/hayai-doctors/subscriptions" [queryParams]="{ open: u.subscription_id }">#{{ u.subscription_id }}</a> }</td>
+                    <td>{{ u.package?.title || '—' }}@if (u.specialty) { <span class="sub">{{ u.specialty.name }}</span> }</td>
+                    <td>{{ 'hd.sb.st.' + u.status | t }}@if (u.account_deleted) { <span class="sub" data-badge="deleted">{{ 'hd.spn.account_deleted' | t }}</span> }</td>
+                    <td class="nowrap"><bdi dir="ltr">{{ when(u.started_at) }}</bdi></td>
+                    <td class="num">{{ money(u.amount, u.currency) }}</td>
+                  </tr>
+                } @empty { <tr><td colspan="6" class="table-hint">{{ 'hd.spn.nothing_unsettled' | t }}</td></tr> }
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (canManage() && unsettled().length) {
+          <div class="section" data-form="settle">
+            @if (sError(); as e) { <div class="form-error" data-error="settle">{{ e | t }}</div> }
+            @if (sErrors()['subscription_ids']; as e) { <div class="field-error">{{ e | t }}</div> }
+            <div class="two-col">
+              <div class="form-group">
+                <label>{{ 'hd.spn.reference' | t }} <span class="req">*</span></label>
+                <input type="text" dir="ltr" maxlength="100" data-f="reference" [value]="sRef()" (input)="sRef.set($any($event.target).value)" />
+                @if (sErrors()['reference']; as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+              <div class="form-group">
+                <label>{{ 'hd.pk.note' | t }} <span class="hint">({{ 'hd.optional' | t }})</span></label>
+                <input type="text" maxlength="500" data-f="note" [value]="sNote()" (input)="sNote.set($any($event.target).value)" />
+                @if (sErrors()['note']; as e) { <span class="field-error">{{ e | t }}</span> }
+              </div>
+            </div>
+            <button class="btn-success" data-act="settle" [disabled]="busy() || !chosen().size" (click)="settle()">
+              {{ 'hd.spn.settle_n' | t : { n: chosen().size, total: money(chosenTotal(), uMeta()?.currency || 'EGP') } }}
+            </button>
+            <p class="hint" style="margin-top:6px">{{ 'hd.spn.settle_hint' | t }}</p>
+          </div>
+        }
+      }
+
+      <!-- -------------------------------------------------------- settlements -->
+      @if (tab() === 'settlements') {
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>{{ 'hd.spn.reference' | t }}</th><th>{{ 'hd.spn.packages_n' | t }}</th><th>{{ 'hd.spn.total' | t }}</th><th>{{ 'hd.pk.note' | t }}</th><th>{{ 'hd.spn.settled_by' | t }}</th></tr></thead>
+            <tbody>
+              @if (stLoading()) { <tr><td colspan="6" class="table-hint">{{ 'common.loading' | t }}</td></tr> }
+              @else if (stFailed()) { <tr><td colspan="6" class="table-hint">{{ 'hd.load_failed' | t }}</td></tr> }
+              @else {
+                @for (x of settlements(); track x.id) {
+                  <tr [attr.data-settlement]="x.id">
+                    <td class="num">{{ x.id }}</td>
+                    <td><bdi dir="ltr">{{ x.reference }}</bdi></td>
+                    <td class="num">{{ x.subscriptions_count }}</td>
+                    <td class="num">{{ money(x.total, x.currency) }}</td>
+                    <td class="text-cell">{{ x.note || '—' }}</td>
+                    <td>{{ x.settled_by_name || '—' }}<span class="sub"><bdi dir="ltr">{{ when(x.settled_at) }}</bdi></span></td>
+                  </tr>
+                } @empty { <tr><td colspan="6" class="table-hint">{{ 'hd.spn.no_settlements' | t }}</td></tr> }
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination [page]="stPage()" [perPage]="20" [total]="stTotal()" (pageChange)="stPage.set($event); loadSettlements()" />
+      }
+    </div>
+  }
+</div>
+
+<!-- Issue codes -->
+@if (issue(); as f) {
+  <div class="modal-backdrop" (click)="issue.set(null)">
+    <div class="modal" (click)="$event.stopPropagation()" data-modal="issue">
+      <div class="modal-head"><h3>{{ 'hd.spn.issue' | t }}</h3><button class="modal-close" (click)="issue.set(null)">×</button></div>
+      <div class="modal-body">
+        @if (issueError(); as e) { <div class="form-error" data-error="issue">{{ e | t }}</div> }
+        <div class="form-group">
+          <label>{{ 'hd.pk.package' | t }} <span class="req">*</span></label>
+          <select data-f="care_package_id" (change)="setIssue('care_package_id', $any($event.target).value)">
+            <option value="">{{ 'common.choose' | t }}</option>
+            @for (p of packages(); track p.id) { <option [value]="p.id" [selected]="f.care_package_id === '' + p.id">{{ pick(p) }}@if (!p.is_active) { ({{ 'common.off' | t }}) }</option> }
+          </select>
+          @if (!packages().length) { <span class="hint">{{ 'hd.spn.no_packages' | t }}</span> }
+          @if (issueErr('care_package_id'); as e) { <span class="field-error">{{ e | t }}</span> }
+        </div>
+        <div class="two-col">
+          <div class="form-group">
+            <label>{{ 'hd.spn.count' | t }} <span class="req">*</span></label>
+            <input type="number" min="1" max="500" dir="ltr" data-f="count" [value]="f.count" (input)="setIssue('count', $any($event.target).value)" />
+            @if (issueErr('count'); as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+          <div class="form-group">
+            <label>{{ 'hd.spn.expires_in_days' | t }}</label>
+            <input type="number" min="1" max="365" dir="ltr" data-f="expires_in_days" [placeholder]="'hd.spn.days_default' | t" [value]="f.expires_in_days" (input)="setIssue('expires_in_days', $any($event.target).value)" />
+            @if (issueErr('expires_in_days'); as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="form-group">
+            <label>{{ 'hd.spn.phone' | t }} <span class="hint">({{ 'hd.optional' | t }})</span></label>
+            <input type="tel" dir="ltr" maxlength="32" data-f="phone" [value]="f.phone" (input)="setIssue('phone', $any($event.target).value)" />
+            <span class="hint">{{ 'hd.spn.phone_hint' | t }}</span>
+            @if (issueErr('phone'); as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+          <div class="form-group">
+            <label>{{ 'hd.spn.country_code' | t }}</label>
+            <input type="text" dir="ltr" maxlength="6" data-f="country_code" placeholder="+20" [value]="f.country_code" (input)="setIssue('country_code', $any($event.target).value)" />
+            @if (issueErr('country_code'); as e) { <span class="field-error">{{ e | t }}</span> }
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" (click)="issue.set(null)">{{ 'common.cancel' | t }}</button>
+        <button class="btn-primary" data-act="confirm-issue" [disabled]="busy()" (click)="submitIssue()">{{ 'hd.spn.issue' | t }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- The codes, once. Closing needs a confirm: they cannot be shown again. -->
+@if (batch(); as b) {
+  <div class="modal-backdrop">
+    <div class="modal" data-modal="codes">
+      <div class="modal-head"><h3>{{ 'hd.spn.codes_issued' | t : { n: b.count } }}</h3></div>
+      <div class="modal-body">
+        <div class="notice warn" data-note="once">{{ 'hd.spn.codes_once' | t }}</div>
+        <p class="hint">{{ b.package?.title }} · {{ 'hd.spn.expires' | t }} <bdi dir="ltr">{{ when(b.expires_at) }}</bdi></p>
+        <ul class="plain-list codes-list" dir="ltr">
+          @for (v of b.vouchers; track v.id) { <li class="mono-key" data-code>{{ v.code }}</li> }
+        </ul>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" data-act="copy-all" (click)="copyAll()">{{ (copied() ? 'hd.spn.copied' : 'hd.spn.copy_all') | t }}</button>
+        <button class="btn-secondary" data-act="download-codes" (click)="downloadCodes()">{{ 'hd.spn.download_csv' | t }}</button>
+        <button class="btn-danger" data-act="close-codes" (click)="closeBatch()">{{ 'common.close' | t }}</button>
+      </div>
+    </div>
+  </div>
+}

@@ -572,7 +572,7 @@ export interface HdCountGroup { total: number; [dim: string]: number | HdCountRo
 
 export type HdApproval = 'draft' | 'approved' | 'archived';
 
-export const HD_REPORT_TYPES = ['general', 'lab_review', 'file_review', 'medication_review'] as const;
+export const HD_REPORT_TYPES = ['general', 'lab_review', 'file_review', 'medication_review', 'postop_recovery', 'preoperative_assessment', 'post_icu_recovery', 'second_opinion'] as const;
 export const HD_SECTION_TYPES = ['text', 'list', 'table', 'next_steps', 'specialties'] as const;
 
 export interface HdReportSection {
@@ -1051,7 +1051,7 @@ export type HdFormTemplateBody = Partial<Pick<HdFormTemplate, 'key' | 'scope' | 
 
 // ---- F: ratings
 export const HD_RATING_KINDS = ['doctor', 'service', 'conversation'] as const;
-export const HD_RATING_OCCASIONS = ['request_closed', 'follow_up', 'appointment', 'video_session'] as const;
+export const HD_RATING_OCCASIONS = ['request_closed', 'follow_up', 'appointment', 'video_session', 'discharge_day_30'] as const;
 export interface HdRatingReason { key: string; label_en: string; label_ar: string; tone: 'positive' | 'negative' | null; label?: string; }
 export interface HdRatingConfigValues {
   enabled: boolean;
@@ -1101,7 +1101,10 @@ export interface HdMedicalUpdates {
 }
 
 // ---- H: packages
-export const HD_PACKAGE_TYPES = ['free_initial', 'single_consultation', 'weekly_follow_up', 'monthly_follow_up', 'quarterly_follow_up', 'annual_follow_up', 'family'] as const;
+export const HD_PACKAGE_TYPES = ['free_initial', 'single_consultation', 'weekly_follow_up', 'monthly_follow_up', 'quarterly_follow_up', 'annual_follow_up', 'family', 'hospital_sponsored', 'insurance_sponsored', 'corporate'] as const;
+/** P5 L: a sponsor pays; each needs a `care_sponsor_id` of the matching kind. */
+export const HD_SPONSORED_TYPES = ['hospital_sponsored', 'insurance_sponsored', 'corporate'] as const;
+export interface HdSponsorBrief { id: number; kind: string; kind_label?: string; name: string; status?: string; }
 export interface HdPackage {
   id: number;
   care_specialty_id: number;
@@ -1128,6 +1131,9 @@ export interface HdPackage {
   repeat_after_days: number | null;
   is_active: boolean;
   sort_order: number;
+  is_sponsored?: boolean;
+  care_sponsor_id?: number | null;
+  sponsor?: HdSponsorBrief | null;
   care_membership_id: number | null;
   care_request_id: number | null;
   proposal_note: string | null;
@@ -1136,7 +1142,7 @@ export interface HdPackage {
   created_at: string | null;
   updated_at: string | null;
 }
-export type HdPackageBody = Partial<Pick<HdPackage, 'type' | 'name_en' | 'name_ar' | 'description_en' | 'description_ar' | 'consultations' | 'plan_reviews' | 'messages' | 'duration_days' | 'response_minutes' | 'consultation_types' | 'price' | 'doctor_share_percent' | 'max_members' | 'repeat_after_days' | 'is_active' | 'sort_order'>>;
+export type HdPackageBody = Partial<Pick<HdPackage, 'type' | 'name_en' | 'name_ar' | 'description_en' | 'description_ar' | 'consultations' | 'plan_reviews' | 'messages' | 'duration_days' | 'response_minutes' | 'consultation_types' | 'price' | 'doctor_share_percent' | 'max_members' | 'repeat_after_days' | 'is_active' | 'sort_order' | 'care_sponsor_id'>>;
 
 // ---- I: subscriptions
 export interface HdUsage { limit: number | null; used: number; remaining: number | null; }
@@ -1175,6 +1181,10 @@ export interface HdSubscription {
   cancelled_by: string | null;
   consent_ip?: string | null;
   members_count: number | null;
+  payer?: 'sponsor' | 'patient' | string | null;
+  sponsor?: HdSponsorBrief | null;
+  care_sponsor_voucher_id?: number | null;
+  care_sponsor_settlement_id?: number | null;
   members?: { id: number; patient_id: number | null; name: string; status: string; status_label?: string | null; expires_at: string | null; responded_at: string | null }[];
 }
 
@@ -1202,6 +1212,8 @@ export interface HdEarning {
   reverses_id: number | null;
   doctor: { id: number; name: string } | null;
   note: string | null;
+  payer?: 'sponsor' | 'patient' | string | null;
+  care_sponsor_id?: number | null;
 }
 export interface HdApproveResult { approved: number[]; skipped: { id: number; reason: string }[]; }
 export interface HdPayout {
@@ -1768,22 +1780,64 @@ export class HayaiDoctorsService {
 
   // ---- P4 D: smart device counts (no patient, no value, no device name)
   deviceStats(): Observable<HdDeviceStats> { return this.api.get<HdDeviceStats>(`${BASE}/devices/stats`); }
+
+  // ---- P5 E: hospital discharges (coordination, metadata only)
+  hospitalDischarges(query: HdQuery): Observable<PagedResult<HdDischarge>> { return this.api.getPaged<HdDischarge>(`${BASE}/coordination/hospital-discharges`, clean(query)); }
+  hospitalDischarge(id: number): Observable<HdDischarge> { return this.api.get<HdDischarge>(`${BASE}/coordination/hospital-discharges/${id}`); }
+
+  // ---- P5 L: sponsors
+  sponsors(query: HdQuery): Observable<PagedResult<HdSponsor>> { return this.api.getPaged<HdSponsor>(`${BASE}/sponsors`, clean(query)); }
+  sponsor(id: number): Observable<HdSponsor> { return this.api.get<HdSponsor>(`${BASE}/sponsors/${id}`); }
+  createSponsor(body: Record<string, unknown>): Observable<HdSponsor> { return this.api.post<HdSponsor>(`${BASE}/sponsors`, body); }
+  updateSponsor(id: number, body: Record<string, unknown>): Observable<HdSponsor> { return this.api.patch<HdSponsor>(`${BASE}/sponsors/${id}`, body); }
+  setSponsorStatus(id: number, on: boolean): Observable<HdSponsor> { return this.api.post<HdSponsor>(`${BASE}/sponsors/${id}/${on ? 'activate' : 'suspend'}`); }
+  issueVouchers(id: number, body: Record<string, unknown>): Observable<HdVoucherBatch> { return this.api.post<HdVoucherBatch>(`${BASE}/sponsors/${id}/vouchers`, body); }
+  vouchers(id: number, query: HdQuery): Observable<PagedResult<HdVoucher>> { return this.api.getPaged<HdVoucher>(`${BASE}/sponsors/${id}/vouchers`, clean(query)); }
+  revokeVoucher(voucherId: number): Observable<HdVoucher> { return this.api.post<HdVoucher>(`${BASE}/vouchers/${voucherId}/revoke`); }
+  sponsorReport(id: number, month: string | null): Observable<HdSponsorReport> { return this.api.get<HdSponsorReport>(`${BASE}/sponsors/${id}/report`, clean({ month })); }
+  /** The sponsor's figures only, never `internal`. A blob request: the token must go with it. */
+  sponsorReportCsv(id: number, month: string | null): Observable<Blob> {
+    const q = month ? `?month=${encodeURIComponent(month)}` : '';
+    return this.http.get(`${this.api.baseUrl}${BASE}/sponsors/${id}/report.csv${q}`, { responseType: 'blob' });
+  }
+  unsettled(id: number, to: string | null): Observable<{ data: HdUnsettledRow[]; meta: HdUnsettledMeta | undefined }> {
+    return this.api.getWithMeta<HdUnsettledRow[], HdUnsettledMeta>(`${BASE}/sponsors/${id}/unsettled`, clean({ to }));
+  }
+  settle(id: number, body: { subscription_ids: number[]; reference: string; note: string | null }): Observable<HdSettlement> {
+    return this.api.post<HdSettlement>(`${BASE}/sponsors/${id}/settlements`, body);
+  }
+  settlements(id: number, query: HdQuery): Observable<PagedResult<HdSettlement>> { return this.api.getPaged<HdSettlement>(`${BASE}/sponsors/${id}/settlements`, clean(query)); }
 }
 
 // ---------------------------------------------------------------- P4 types
 
-export const HD_CATALOGUE_KINDS = ['followup_check', 'symptom', 'milestone'] as const;
+export const HD_CATALOGUE_KINDS = ['followup_check', 'symptom', 'milestone', 'discharge_problem', 'preop_item', 'wound_type', 'dressing_type', 'assessment_instrument'] as const;
 export type HdCatalogueKind = typeof HD_CATALOGUE_KINDS[number];
 /** Groups per kind; a symptom has none. */
 export const HD_CATALOGUE_GROUPS: Record<HdCatalogueKind, readonly string[]> = {
   followup_check: ['complication', 'preventive', 'chronic', 'vaccination', 'other'],
   symptom: [],
-  milestone: ['motor', 'language', 'social', 'cognitive', 'other']
+  milestone: ['motor', 'language', 'social', 'cognitive', 'other'],
+  discharge_problem: [],
+  /** P5: the group decides the preop line kind; `other` is never offered to a line. */
+  preop_item: ['document', 'investigation', 'consultation', 'preparation', 'other'],
+  wound_type: [],
+  dressing_type: [],
+  assessment_instrument: ['pressure_injury', 'functional', 'cognitive', 'psychological', 'quality_of_life', 'swallowing', 'muscle_strength', 'other']
 };
 /** Contexts: symptoms only. */
 export const HD_SYMPTOM_CONTEXTS = ['cycle', 'pregnancy', 'general'] as const;
+/** Contexts per kind: symptoms, and (P5) problems after discharge. Empty: refused. */
+export const HD_CATALOGUE_CONTEXTS: Record<HdCatalogueKind, readonly string[]> = {
+  followup_check: [], symptom: HD_SYMPTOM_CONTEXTS, milestone: [],
+  discharge_problem: ['surgery', 'icu'], preop_item: [], wound_type: [], dressing_type: [], assessment_instrument: []
+};
 /** The source text every P4 seed row carries. */
 export const HD_P4_SEED_SOURCE = 'HAYAI P4 structure (awaiting medical team approval)';
+/** Every seed source text that means "drafted by HAYAI, waiting for the medical team". */
+export const HD_SEED_SOURCES = [HD_P4_SEED_SOURCE, 'HAYAI P5 structure (awaiting medical team approval)', 'Published instrument (awaiting medical team approval)'];
+/** A `source_ref` the medical team must check first. */
+export const HD_REF_TO_CONFIRM = 'reference to be confirmed by the medical team';
 
 export interface HdCatalogueItem {
   id: number;
@@ -1848,6 +1902,89 @@ export interface HdDeviceStats {
   phones: { android_reported: number; without_google_services: number; health_connect_unavailable: number };
   readings: { metric: string; metric_label?: string; last_7_days: number; last_30_days: number }[];
   generated_at: string;
+}
+
+// ---------------------------------------------------------------- P5 types
+
+export const HD_DISCHARGE_STATUSES = ['sent', 'claimed', 'enrolled', 'declined', 'expired', 'cancelled'] as const;
+export const HD_DISCHARGE_KINDS = ['surgery', 'icu'] as const;
+export interface HdDischarge {
+  id: number;
+  hospital: { id: number | null; name: string } | null;
+  kind: string; kind_label?: string;
+  status: string; hospital_status: string;
+  discharged_on: string; created_at: string;
+  claimed_at: string | null; enrolled_at: string | null; declined_at: string | null; expired_at: string | null; cancelled_at: string | null;
+  care_request_id: number | null;
+  documents_count: number;
+}
+
+export const HD_SPONSOR_KINDS = ['hospital', 'insurance', 'corporate'] as const;
+export type HdSponsorKind = typeof HD_SPONSOR_KINDS[number];
+/** Each kind pays for exactly one package type. */
+export const HD_SPONSOR_PACKAGE_TYPE: Record<HdSponsorKind, string> = { hospital: 'hospital_sponsored', insurance: 'insurance_sponsored', corporate: 'corporate' };
+export interface HdSponsor {
+  id: number; kind: HdSponsorKind | string; kind_label?: string;
+  name: string; name_en: string; name_ar: string;
+  hospital_id: number | null; hospital_name: string | null;
+  insurance_provider_id: number | null; insurance_provider_name: string | null;
+  package_type: string;
+  contact_name: string | null; contact_phone: string | null; contact_email: string | null;
+  status: 'active' | 'suspended' | string; status_label?: string;
+  voucher_cap: number; notes: string | null;
+  created_at: string; updated_at: string;
+}
+export interface HdVoucherBatch {
+  batch_id: string; count: number;
+  package: { id: number; title: string } | null;
+  expires_at: string;
+  vouchers: { id: number; code: string }[];
+}
+export const HD_VOUCHER_STATUSES = ['issued', 'redeemed', 'expired', 'revoked'] as const;
+export interface HdVoucher {
+  id: number; code_last4: string; batch_id: string | null;
+  package: { id: number; title: string } | null;
+  status: string; status_label?: string; state: 'open' | 'closed' | string;
+  is_bound_to_phone: boolean; care_hospital_discharge_id: number | null; is_bound_to_discharge: boolean;
+  issued_by: string; issued_by_label?: string;
+  care_subscription_id: number | null;
+  issued_at: string; expires_at: string; redeemed_at: string | null; revoked_at: string | null;
+}
+/** A count the sponsor may see: a number, `"<N"`, or `null` (hidden). Shown as sent. */
+export type HdSmallCount = number | string | null;
+export interface HdReportPackageRow { package: { id: number; title: string } | null; specialty: { id: number; name: string } | null; started: HdSmallCount; }
+export interface HdSponsorReport {
+  sponsor: { id: number; kind: string; kind_label?: string; name: string };
+  month: string;
+  period: { from: string; to: string; time_zone: string };
+  available_months: string[];
+  published_at: string | null;
+  min_group: number;
+  vouchers: { issued: HdSmallCount; redeemed: HdSmallCount; expired: HdSmallCount; revoked: HdSmallCount };
+  subscriptions: { started: HdSmallCount };
+  by_package: HdReportPackageRow[];
+  by_package_suppressed: boolean;
+  internal?: {
+    internal_only: boolean; notice: string; as_of: string;
+    vouchers: Record<string, number | null>;
+    subscriptions: Record<string, number | null>;
+    by_package: HdReportPackageRow[];
+    usage: Record<string, number | null>;
+    amounts: { due: string; settled: string; currency: string };
+  } | null;
+}
+export interface HdUnsettledRow {
+  subscription_id: number;
+  package: { id: number; title: string } | null;
+  specialty: { id: number; name: string } | null;
+  status: string; started_at: string | null;
+  amount: string; currency: string; account_deleted: boolean;
+}
+export interface HdUnsettledMeta { count: number; shown: number; total: string; currency: string; limit: number; }
+export interface HdSettlement {
+  id: number; care_sponsor_id: number; reference: string;
+  total: string; currency: string; subscriptions_count: number;
+  note: string | null; settled_by: number | null; settled_by_name: string | null; settled_at: string;
 }
 
 /** Drops empty filters; booleans go as 1 / 0, the way the API reads them. */

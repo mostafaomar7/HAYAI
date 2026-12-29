@@ -26,6 +26,12 @@
                 @if (descOf(row); as d) {
                   <span class="setting-desc">{{ d }}</span>
                 }
+                @if (extraOf(row); as x) {
+                  <span class="setting-desc" data-extra>{{ x }}</span>
+                }
+                @if (scheduleProblem(row); as p) {
+                  <span class="field-error" data-warn="schedule">{{ p | t }} {{ 'settings.schedule.ignored' | t }}</span>
+                }
                 @if (row.updated_at) {
                   <span class="setting-meta">
                     {{ 'settings.last_changed' | t : { id: row.updated_by ?? 0 } }}

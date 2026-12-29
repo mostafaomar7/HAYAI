@@ -35,8 +35,15 @@ const CAP_ON: Record<string, string[]> = {
   pregnancy_care: ['medical_file_access'],
   womens_health: ['medical_file_access'],
   physiotherapy_rehabilitation: ['care_plan_builder', 'progress_monitoring'],
-  family_medicine: ['my_patients', 'follow_up_management', 'reports']
+  family_medicine: ['my_patients', 'follow_up_management', 'reports'],
+  // P5 (hospital follow-up): seeded off; each tool needs one of these on.
+  postoperative_care: ['medical_file_access', 'progress_monitoring', 'tracking_access', 'dynamic_assessment', 'appointments', 'follow_up_management', 'reports', 'care_plan_builder'],
+  wound_care: ['medical_file_access', 'tracking_access'],
+  preoperative_assessment: ['dynamic_assessment', 'reports', 'medical_file_access', 'requests'],
+  post_icu_care: ['dynamic_assessment', 'medical_file_access', 'tracking_access', 'progress_monitoring', 'team_management', 'requests']
 };
+/** P5 K: a specialty whose doctors patients pick by the doctor's own field. */
+const PICK_BY_OWN_SPECIALTY = ['second_opinion'];
 const CAP_HELP = ['realtime_chat', 'smart_chatbot', 'scheduled_messages', 'follow_up_management'];
 
 const TEXT_FIELDS = [
@@ -85,6 +92,7 @@ export class HdSpecialtyPage extends HdPage {
   readonly textFields = TEXT_FIELDS;
   readonly capHelp = CAP_HELP;
   readonly capUses = CAP_USES;
+  readonly pickByOwnSpecialty = computed(() => PICK_BY_OWN_SPECIALTY.includes(this.sp()?.key ?? ''));
   /** The extra line for this specialty and capability, or null. */
   capOn(cap: string): string | null {
     const key = this.sp()?.key ?? '';

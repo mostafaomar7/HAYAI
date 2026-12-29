@@ -550,6 +550,18 @@ export const DASHBOARD_ROUTES: Routes = [
     data: { title: 'menu.hd.devices' },
     loadComponent: () => import('./pages/hayai-doctors/devices/hd-devices').then(m => m.HdDevicesPage)
   },
+  // HAYAI Doctors phase 5 (2026-12-28): sponsors, their codes, reports and
+  // settlements. Area `hayai_doctors` (view for GET, manage for writes).
+  {
+    path: 'hayai-doctors/sponsors',
+    data: { title: 'menu.hd.sponsors' },
+    loadComponent: () => import('./pages/hayai-doctors/sponsors/hd-sponsors').then(m => m.HdSponsorsPage)
+  },
+  {
+    path: 'hayai-doctors/sponsors/:id',
+    data: { title: 'menu.hd.sponsors' },
+    loadComponent: () => import('./pages/hayai-doctors/sponsors/hd-sponsor').then(m => m.HdSponsorPage)
+  },
   {
     path: 'account-deletion-requests',
     data: { title: 'deletion_requests.title' },

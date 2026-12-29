@@ -62,6 +62,7 @@ export const MENU_ITEMS: MenuItem[] = [
       { id: 'HdCarePlans', label: 'menu.hd.plans', route: '/dashboard/hayai-doctors/plans', area: 'hayai_doctors' },
       { id: 'HdRatings', label: 'menu.hd.ratings', route: '/dashboard/hayai-doctors/ratings', area: 'hayai_doctors' },
       { id: 'HdPackages', label: 'menu.hd.packages', route: '/dashboard/hayai-doctors/packages', area: 'hayai_doctors' },
+      { id: 'HdSponsors', label: 'menu.hd.sponsors', route: '/dashboard/hayai-doctors/sponsors', area: 'hayai_doctors' },
       { id: 'HdSubscriptions', label: 'menu.hd.subscriptions', route: '/dashboard/hayai-doctors/subscriptions', area: 'hayai_doctors' },
       { id: 'HdFinance', label: 'menu.hd.finance', route: '/dashboard/hayai-doctors/finance', area: 'hayai_doctors' },
       { id: 'HdAnalytics', label: 'menu.hd.analytics', route: '/dashboard/hayai-doctors/analytics', area: 'hayai_doctors' },

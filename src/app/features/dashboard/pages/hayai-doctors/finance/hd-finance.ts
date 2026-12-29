@@ -119,7 +119,7 @@ const TABS: Tab[] = ['earnings', 'payouts', 'summary'];
                       @if (canManage()) { <td class="check"><input type="checkbox" [checked]="isPicked(e.id)" [disabled]="e.status === 'paid'" (change)="togglePick(e.id, $any($event.target).checked)" /></td> }
                       <td class="num">{{ e.id }}@if (e.care_subscription_id) { <span class="sub">{{ 'hd.fn.sub_n' | t : { id: e.care_subscription_id } }}</span> }</td>
                       <td>{{ e.doctor?.name || ('hd.fn.no_doctor' | t) }}@if (e.care_membership_id) { <span class="sub">#{{ e.care_membership_id }}</span> }</td>
-                      <td>{{ 'hd.fn.k.' + e.kind | t }}@if (e.package_type) { <span class="sub">{{ 'hd.pk.type.' + e.package_type | t }}</span> }</td>
+                      <td>{{ 'hd.fn.k.' + e.kind | t }}@if (e.package_type) { <span class="sub">{{ 'hd.pk.type.' + e.package_type | t }}</span> }@if (e.payer === 'sponsor') { <span class="sub" data-payer="sponsor">{{ 'hd.fn.payer_sponsor' | t }}@if (e.care_sponsor_id) { #{{ e.care_sponsor_id }} }</span> }</td>
                       <td class="nowrap">{{ money(e.gross, e.currency) }}</td>
                       <td class="nowrap">{{ pct(e.share_percent) }}</td>
                       <td class="nowrap"><strong>{{ money(e.doctor_amount, e.currency) }}</strong></td>

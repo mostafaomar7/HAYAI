@@ -140,6 +140,7 @@
       <!-- ======================================================= eligibility -->
       @if (tab() === 'eligibility') {
         <div class="section">
+          @if (pickByOwnSpecialty()) { <div class="notice info" style="margin-bottom:12px" data-note="own-specialty">{{ 'hd.sp.pick_by_own_specialty' | t }}</div> }
           <h3>{{ 'hd.sp.f.eligible_user_types' | t }}</h3>
           <div class="chips">
             @for (u of list('eligible_user_types'); track u.key) {

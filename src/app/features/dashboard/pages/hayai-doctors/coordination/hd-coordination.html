@@ -38,6 +38,8 @@
       <app-hd-lab-alerts [specialtyId]="specialtyId()" [highlight]="labHighlight()" (openRequest)="openRequestId($event)" (openEscalation)="openEscalationsFor($event)" />
     } @else if (tab() === 'referrals') {
       <app-hd-referrals [specialtyId]="specialtyId()" (openRequest)="openRequestId($event)" />
+    } @else if (tab() === 'discharges') {
+      <app-hd-discharges [openOnLoad]="dischargeOpen()" (openRequest)="openRequestId($event)" />
     } @else {
     <div class="table-responsive">
       <table class="data-table">

@@ -263,3 +263,11 @@ tr.overdue td:first-child { box-shadow: inset 3px 0 0 #DC2626; }
 .stat-tile .num { font-size: 24px; font-weight: 700; direction: ltr; unicode-bidi: isolate; }
 .stat-tile .lbl { color: #6B7280; font-size: 13px; }
 .missing-field input, .missing-field textarea { border-color: #DC2626 !important; }
+
+/* P5: hospital follow-up, sponsors */
+.warn-text { color: #B45309; }
+.pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.stat-tile.is-hidden .num { color: #6B7280; font-size: 14px; font-weight: 600; }
+.internal-panel { background: #FFFBEB; border-top: 2px dashed #F59E0B; }
+.codes-list { columns: 2; gap: 16px; padding: 0; margin: 10px 0 0; list-style: none; }
+.codes-list li { padding: 4px 0; font-size: 14px; letter-spacing: .04em; }

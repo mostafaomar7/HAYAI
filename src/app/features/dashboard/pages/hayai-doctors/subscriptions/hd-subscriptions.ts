@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TPipe } from '../../../../../core/i18n/t.pipe';
 import { HD_PACKAGE_TYPES, HdSubscription, hdErrorCode, hdFieldErrors } from '../../../../../core/services/hayai-doctors.service';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
@@ -20,7 +20,7 @@ export const HD_PAY_STATUSES = ['unpaid', 'paid', 'waived'] as const;
 @Component({
   selector: 'app-hd-subscriptions',
   standalone: true,
-  imports: [CommonModule, TPipe, PaginationComponent],
+  imports: [CommonModule, TPipe, PaginationComponent, RouterLink],
   template: `
     <div class="page-container">
       <div class="card">
@@ -91,7 +91,7 @@ export const HD_PAY_STATUSES = ['unpaid', 'paid', 'waived'] as const;
                   <tr class="clickable" [attr.data-sub]="s.id" (click)="open(s)">
                     <td class="num">{{ s.id }}</td>
                     <td>{{ s.patient?.name || '—' }}@if (s.care_request_id) { <span class="sub">{{ 'hd.co.request' | t }} #{{ s.care_request_id }}</span> }</td>
-                    <td>{{ s.package?.name || '—' }}<span class="sub">{{ s.package ? ('hd.pk.type.' + s.package.type | t) : '' }}@if (s.specialty) { · {{ pick(s.specialty) }} }</span></td>
+                    <td>{{ s.package?.name || '—' }}<span class="sub">{{ s.package ? ('hd.pk.type.' + s.package.type | t) : '' }}@if (s.specialty) { · {{ pick(s.specialty) }} }</span>@if (s.payer === 'sponsor') { <span class="sub" data-payer="sponsor">{{ 'hd.pk.paid_by' | t : { name: s.sponsor?.name || '—' } }}</span> }</td>
                     <td class="nowrap">{{ money(s.price, s.currency) }}</td>
                     <td><span class="pill" [ngClass]="'pill-sb-' + s.status">{{ 'hd.sb.st.' + s.status | t }}</span></td>
                     <td><span class="pill" [ngClass]="'pill-' + s.payment_status">{{ 'hd.sb.ps.' + s.payment_status | t }}</span></td>
@@ -114,6 +114,12 @@ export const HD_PAY_STATUSES = ['unpaid', 'paid', 'waived'] as const;
             <h3>{{ 'hd.sb.sub_n' | t : { id: s.id } }}</h3>
             <button class="modal-close" (click)="selected.set(null)">×</button>
           </div>
+          @if (s.payer === 'sponsor') {
+            <div class="notice info" style="margin:12px 20px 0" data-note="sponsor-paid">
+              {{ 'hd.sb.sponsor_paid_note' | t : { name: s.sponsor?.name || '—' } }}
+              @if (s.sponsor) { <a class="link-btn" data-act="to-unsettled" [routerLink]="['/dashboard/hayai-doctors/sponsors', s.sponsor.id]" [queryParams]="{ tab: 'settle' }">{{ 'hd.sb.to_unsettled' | t }}</a> }
+            </div>
+          }
           @if (canManage() && (payable(s) || cancellable(s))) {
             <div class="section drawer-actions">
               @if (payable(s)) {
@@ -121,7 +127,8 @@ export const HD_PAY_STATUSES = ['unpaid', 'paid', 'waived'] as const;
                 <button class="btn-secondary" data-act="waive" [disabled]="busy()" (click)="waive(s)">{{ 'hd.sb.waive' | t }}</button>
               }
               @if (cancellable(s)) {
-                <button class="btn-danger" data-act="cancel-sub" [disabled]="busy()" (click)="cancel(s)">{{ 'hd.sb.cancel' | t }}</button>
+                <button class="btn-danger" data-act="cancel-sub" [disabled]="busy() || sponsoredUsed(s)" [title]="sponsoredUsed(s) ? ('hd.code.SPONSORED_SUBSCRIPTION_USED' | t) : ''" (click)="cancel(s)">{{ 'hd.sb.cancel' | t }}</button>
+                @if (sponsoredUsed(s)) { <span class="hint" data-hint="sponsored-used">{{ 'hd.code.SPONSORED_SUBSCRIPTION_USED' | t }}</span> }
               }
             </div>
           }
@@ -134,6 +141,7 @@ export const HD_PAY_STATUSES = ['unpaid', 'paid', 'waived'] as const;
               <dt>{{ 'hd.sp.specialty' | t }}</dt><dd>{{ s.specialty ? pick(s.specialty) : '—' }}</dd>
               <dt>{{ 'hd.sb.package' | t }}</dt><dd>{{ s.package?.name || '—' }}@if (s.package) { <span class="hint"> · {{ 'hd.pk.type.' + s.package.type | t }}</span> }</dd>
               <dt>{{ 'hd.pk.price' | t }}</dt><dd>{{ money(s.price, s.currency) }}</dd>
+              <dt>{{ 'hd.sb.payer' | t }}</dt><dd data-f="payer">{{ s.payer === 'sponsor' ? (s.sponsor?.name || ('hd.sb.payer_sponsor' | t)) : ('hd.sb.payer_patient' | t) }}@if (s.sponsor?.kind_label) { <span class="hint"> · {{ s.sponsor?.kind_label }}</span> }</dd>
               <dt>{{ 'hd.pk.share' | t }}</dt><dd>{{ pct(s.doctor_share_percent) }}</dd>
               <dt>{{ 'hd.sb.payment_ref' | t }}</dt><dd><bdi dir="ltr">{{ s.payment_reference || '—' }}</bdi></dd>
               <dt>{{ 'hd.sb.consented' | t }}</dt><dd><bdi dir="ltr">{{ when(s.consented_at) }}</bdi>@if (s.terms_version) { <span class="hint"> · {{ 'hd.sb.terms' | t : { v: s.terms_version } }}</span> }</dd>
@@ -303,7 +311,14 @@ export class HdSubscriptionsPage extends HdPage {
   }
 
   payable(s: HdSubscription): boolean {
+    // A sponsor-paid package is paid by settling the sponsor, never one by one.
+    if (s.payer === 'sponsor') return false;
     return s.payment_status === 'unpaid' && (s.status === 'active' || s.status === 'pending_payment');
+  }
+
+  /** Sponsor-paid and already used: the server refuses the cancel (it is billed to the sponsor). */
+  sponsoredUsed(s: HdSubscription): boolean {
+    return s.payer === 'sponsor' && Object.values(s.usage ?? {}).some(u => (u?.used ?? 0) > 0);
   }
 
   cancellable(s: HdSubscription): boolean {
@@ -319,7 +334,7 @@ export class HdSubscriptionsPage extends HdPage {
   private async refused(err: unknown, s: HdSubscription): Promise<void> {
     const code = hdErrorCode(err);
     await this.fail(err);
-    if (code === 'SUBSCRIPTION_NOT_PAYABLE' || code === 'SUBSCRIPTION_NOT_CANCELLABLE') { this.openId(s.id); this.load(); }
+    if (code === 'SUBSCRIPTION_NOT_PAYABLE' || code === 'SUBSCRIPTION_NOT_CANCELLABLE' || code === 'SUBSCRIPTION_SPONSOR_PAID' || code === 'SPONSORED_SUBSCRIPTION_USED') { this.openId(s.id); this.load(); }
   }
 
   openPay(s: HdSubscription): void {

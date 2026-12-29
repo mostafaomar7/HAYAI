@@ -32,7 +32,7 @@
         } @else {
           @for (p of items(); track p.id) {
             <tr [attr.data-pkg]="p.id">
-              <td class="name-cell">{{ pick(p) }}<span class="sub">{{ typeName(p) }}</span></td>
+              <td class="name-cell">{{ pick(p) }}<span class="sub">{{ typeName(p) }}@if (p.sponsor) { · <span data-sponsor>{{ 'hd.pk.paid_by' | t : { name: p.sponsor.name } }}</span>@if (p.sponsor.status === 'suspended') { <span class="warn-text"> ({{ 'hd.spn.st.suspended' | t }})</span> } }</span></td>
               @if (!embedded()) { <td>{{ p.specialty ? (pick(p.specialty) || specName(p.care_specialty_id)) : specName(p.care_specialty_id) }}</td> }
               <td class="num">{{ p.type === 'free_initial' ? ('hd.pk.free' | t) : money(p.price, p.currency) }}</td>
               <td class="text-cell">{{ limits(p) }}</td>
@@ -177,9 +177,30 @@
               <label>{{ 'hd.pk.price' | t }} (EGP) @if (f.type !== 'free_initial') { <span class="req">*</span> }</label>
               @if (f.type === 'free_initial') { <input type="text" disabled [value]="'hd.pk.free' | t" /> }
               @else { <input type="number" min="0" max="1000000" step="0.01" dir="ltr" data-f="price" [value]="f.price" (input)="set('price', $any($event.target).value)" /> }
+              @if (isSponsored(f.type)) { <span class="hint">{{ 'hd.pk.sponsor_price_hint' | t }}</span> }
               @if (err('price'); as e) { <span class="field-error">{{ e | t }}</span> }
             </div>
           </div>
+          @if (isSponsored(f.type)) {
+            <div class="form-group" data-group="sponsor">
+              <label>{{ 'hd.spn.sponsor' | t }} @if (editing() === 'new') { <span class="req">*</span> }</label>
+              @if (editing() !== 'new') {
+                <input type="text" disabled data-f="sponsor_name" [value]="$any(editing()).sponsor?.name || ('#' + f.care_sponsor_id)" />
+                <span class="hint">{{ 'hd.pk.sponsor_fixed' | t }}</span>
+              } @else if (sponsorsFailed()) {
+                <input type="number" min="1" dir="ltr" data-f="care_sponsor_id" [value]="f.care_sponsor_id" (input)="set('care_sponsor_id', $any($event.target).value)" />
+                <span class="hint">{{ 'hd.pk.sponsor_id_hint' | t }}</span>
+              } @else {
+                <select data-f="care_sponsor_id" (change)="set('care_sponsor_id', $any($event.target).value)">
+                  <option value="">{{ (sponsorsLoading() ? 'common.loading' : 'common.choose') | t }}</option>
+                  @for (sp of sponsors(); track sp.id) { <option [value]="sp.id" [selected]="f.care_sponsor_id === '' + sp.id">{{ sp.name }}</option> }
+                </select>
+                @if (!sponsorsLoading() && !sponsors().length) { <span class="hint" data-hint="no-sponsors">{{ 'hd.pk.no_sponsors' | t }}</span> }
+              }
+              <span class="hint">{{ 'hd.pk.sponsor_name_hint' | t }}</span>
+              @if (err('care_sponsor_id'); as e) { <span class="field-error">{{ e | t }}</span> }
+            </div>
+          }
           <div class="two-col">
             <div class="form-group">
               <label>{{ 'hd.pk.name_en' | t }} <span class="req">*</span></label>

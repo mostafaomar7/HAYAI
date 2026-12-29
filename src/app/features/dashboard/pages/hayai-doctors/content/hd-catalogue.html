@@ -41,7 +41,7 @@
           <tr>
             <th>{{ 'hd.cat.col.name' | t }}</th>
             @if (groups().length) { <th>{{ 'hd.cat.group' | t }}</th> }
-            @if (kind() === 'symptom') { <th>{{ 'hd.cat.contexts' | t }}</th> }
+            @if (contextKeys().length) { <th>{{ 'hd.cat.contexts' | t }}</th> }
             <th>{{ 'hd.cat.specialties' | t }}</th>
             <th>{{ 'common.status' | t }}</th>
             <th>{{ 'common.updated_at' | t }}</th>
@@ -58,11 +58,12 @@
               <tr [attr.data-item]="r.id" [attr.data-key]="r.key">
                 <td class="name-cell">{{ name(r) }}<span class="sub"><span class="mono-key" dir="ltr">{{ r.key }}</span></span></td>
                 @if (groups().length) { <td>{{ groupName(r.group, r.group_label) }}</td> }
-                @if (kind() === 'symptom') { <td class="text-cell" data-col="contexts">{{ contextsText(r) }}</td> }
+                @if (contextKeys().length) { <td class="text-cell" data-col="contexts">{{ contextsText(r) }}</td> }
                 <td class="text-cell" data-col="specs">{{ specsText(r) }}</td>
                 <td>
                   <span class="pill" [ngClass]="'pill-' + r.approval_status">{{ 'hd.pw.st.' + r.approval_status | t }}</span>
                   @if (r.approval_status === 'draft') { <span class="sub" data-badge="review">{{ 'hd.cat.awaiting_review' | t }}</span> }
+                  @if (r.approval_status === 'draft' && refToConfirm(r)) { <span class="sub warn-text" data-badge="ref">{{ 'hd.cat.ref_to_confirm' | t }}</span> }
                 </td>
                 <td class="nowrap"><bdi dir="ltr">{{ when(r.updated_at) }}</bdi></td>
                 <td>
@@ -108,6 +109,7 @@
             @else if (ed.approval_status === 'draft') { <div class="notice info" data-note="draft">{{ 'hd.cat.draft_note' | t }}</div> }
             @if (approveBlocked(ed)) { <div class="notice info" data-note="self">{{ 'hd.cat.self_hint' | t }}</div> }
             @if (seeded(ed)) { <div class="notice info" data-note="seeded">{{ 'hd.cat.seeded_note' | t }}</div> }
+            @if (refToConfirm(ed)) { <div class="notice warn" data-note="ref">{{ 'hd.cat.ref_to_confirm_note' | t }}</div> }
           }
           @if (limited()) { <div class="form-error" data-error="rate">{{ 'hd.cat.err.rate' | t: { n: limited() } }}</div> }
           @if (err('_'); as e) { <div class="form-error">{{ e | t }}</div> }
@@ -128,6 +130,7 @@
                     @for (g of groups(); track g) { <option [value]="g" [selected]="f.group === g">{{ groupName(g) }}</option> }
                   </select>
                   @if (kind() === 'followup_check') { <span class="hint">{{ 'hd.cat.group_hint' | t }}</span> }
+                  @if (kind() === 'preop_item' && f.group === 'other') { <span class="hint warn-text" data-hint="preop-other">{{ 'hd.cat.preop_other_hint' | t }}</span> }
                   @if (err('group'); as e) { <span class="field-error">{{ e | t }}</span> }
                 </div>
               }
@@ -146,15 +149,15 @@
               </div>
             </div>
 
-            @if (kind() === 'symptom') {
+            @if (contextKeys().length) {
               <div class="form-group" data-f="contexts">
                 <label>{{ 'hd.cat.contexts' | t }}</label>
                 <div class="check-row">
-                  @for (c of contextKeys; track c) {
+                  @for (c of contextKeys(); track c) {
                     <label class="checkbox"><input type="checkbox" [attr.data-ctx]="c" [checked]="f.contexts.includes(c)" (change)="toggle('contexts', c, $any($event.target).checked)" /> {{ ctxName(c) }}</label>
                   }
                 </div>
-                <span class="hint">{{ 'hd.cat.contexts_hint' | t }}</span>
+                <span class="hint">{{ 'hd.cat.contexts_hint.' + kind() | t }}</span>
                 @if (err('contexts'); as e) { <span class="field-error">{{ e | t }}</span> }
               </div>
             }

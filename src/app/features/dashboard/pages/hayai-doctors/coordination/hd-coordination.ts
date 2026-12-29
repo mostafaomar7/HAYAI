@@ -10,10 +10,11 @@ import { HdAppointmentsPanel } from './hd-appointments';
 import { HdEscalationsPanel, HdSafetyEventsPanel } from './hd-escalations';
 import { HdLabAlertsPanel, HdReferralsPanel } from './hd-p3-panels';
 import { HdLeadPhysicianCard } from '../handovers/hd-lead-physician';
+import { HdDischargesPanel } from './hd-discharges';
 
-type Tab = 'open' | 'unassigned' | 'waiting' | 'closed' | 'all' | 'appointments' | 'late' | 'urgent' | 'lab' | 'referrals';
+type Tab = 'open' | 'unassigned' | 'waiting' | 'closed' | 'all' | 'appointments' | 'late' | 'urgent' | 'lab' | 'referrals' | 'discharges';
 /** Tabs that are their own lists (phase 1B), not filters of the request queue. */
-const PANEL_TABS: Tab[] = ['appointments', 'late', 'urgent', 'lab', 'referrals'];
+const PANEL_TABS: Tab[] = ['appointments', 'late', 'urgent', 'lab', 'referrals', 'discharges'];
 
 /** Where the transfer dialog sends the request: a plain transfer, or a medical handover (P3 H). */
 type MoveKind = 'transfer' | 'handover';
@@ -26,7 +27,7 @@ type MoveKind = 'transfer' | 'handover';
 @Component({
   selector: 'app-hd-coordination',
   standalone: true,
-  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdAppointmentsPanel, HdEscalationsPanel, HdSafetyEventsPanel, HdLabAlertsPanel, HdReferralsPanel, HdLeadPhysicianCard],
+  imports: [CommonModule, TPipe, RouterLink, PaginationComponent, HdAppointmentsPanel, HdEscalationsPanel, HdSafetyEventsPanel, HdLabAlertsPanel, HdReferralsPanel, HdLeadPhysicianCard, HdDischargesPanel],
   templateUrl: './hd-coordination.html',
   styleUrls: ['../../website/shared/website.shared.css', '../hd.css']
 })
@@ -35,7 +36,7 @@ export class HdCoordinationPage extends HdPage {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
-  readonly tabs: Tab[] = ['open', 'unassigned', 'waiting', 'closed', 'all', 'appointments', 'late', 'urgent', 'lab', 'referrals'];
+  readonly tabs: Tab[] = ['open', 'unassigned', 'waiting', 'closed', 'all', 'appointments', 'late', 'urgent', 'lab', 'referrals', 'discharges'];
   readonly isPanel = computed(() => PANEL_TABS.includes(this.tab()));
   /** "Waiting" has no server filter: a bigger page of open requests, narrowed here. */
   readonly perPage = 20;
@@ -74,6 +75,8 @@ export class HdCoordinationPage extends HdPage {
   /** Rows to highlight, from a staff notification (lists without an id filter). */
   labHighlight = signal<number | null>(null);
   safetyHighlight = signal<number | null>(null);
+  /** P5 E: a discharge file to open (`?tab=discharges&open=<id>`). */
+  dischargeOpen = signal<number | null>(null);
 
   constructor() {
     super();
@@ -91,7 +94,8 @@ export class HdCoordinationPage extends HdPage {
     // From an overdue-reply notification: `?tab=late&open=<care_request_id>`.
     // On the appointments tab `open` is an appointment id: that panel reads it.
     const open = Number(qp.get('open'));
-    if (this.tab() !== 'appointments' && Number.isInteger(open) && open > 0) {
+    if (this.tab() === 'discharges') { if (Number.isInteger(open) && open > 0) this.dischargeOpen.set(open); }
+    else if (this.tab() !== 'appointments' && Number.isInteger(open) && open > 0) {
       this.svc.request(open).subscribe({ next: r => { if (r) this.selected.set(r); }, error: () => {} });
     }
   }

@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TPipe } from '../../../../../core/i18n/t.pipe';
-import { HD_PACKAGE_TYPES, HdPackage, HdPackageBody, hdErrorCode, hdFieldErrors } from '../../../../../core/services/hayai-doctors.service';
+import { HD_PACKAGE_TYPES, HD_SPONSORED_TYPES, HdPackage, HdPackageBody, HdSponsor, hdErrorCode, hdFieldErrors } from '../../../../../core/services/hayai-doctors.service';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
 import { HdPage, fieldErr, intOrNull, numOrNull, sameJson, textOrNull } from '../hd-shared';
 
@@ -21,7 +21,17 @@ interface PkForm {
   repeat_after_days: string;
   is_active: boolean;
   sort_order: string;
+  /** P5 L: the sponsor paying for a sponsored type; set on create only. */
+  care_sponsor_id: string;
 }
+
+const SPONSORED: readonly string[] = HD_SPONSORED_TYPES;
+/** Sponsored package type → the sponsor kind that pays for it. */
+const SPONSOR_KIND: Record<string, string> = { hospital_sponsored: 'hospital', insurance_sponsored: 'insurance', corporate: 'corporate' };
+/** Refusals that belong next to a field rather than above the form. */
+const CODE_FIELD: Record<string, string> = {
+  SPONSOR_KIND_MISMATCH: 'care_sponsor_id', SPONSOR_NOT_ACTIVE: 'care_sponsor_id', SPONSORED_PRICE_REQUIRED: 'price'
+};
 
 /**
  * Part H: what patients can buy per specialty, and the doctors' proposals of
@@ -70,6 +80,10 @@ export class HdPackagesPage extends HdPage {
   /** The share refusal, shown above the form with a way to the share field. */
   shareError = signal(false);
   newSpecialty = signal('');
+  /** Active sponsors of the kind the new package's type is for. */
+  sponsors = signal<HdSponsor[]>([]);
+  sponsorsLoading = signal(false);
+  sponsorsFailed = signal(false);
 
   // ---- custom approval
   approving = signal<HdPackage | null>(null);
@@ -114,6 +128,13 @@ export class HdPackagesPage extends HdPage {
     // `open` from our links, `package_id` from the staff notification path (P3 J).
     const open = Number(qp.get('open') || qp.get('package_id'));
     if (open) this.svc.package(open).subscribe({ next: p => this.open(p), error: e => this.fail(e) });
+    // From a sponsor's page: "New sponsored package" (`?new=<type>&sponsor=<id>`).
+    const nt = qp.get('new');
+    if (!open && nt && SPONSORED.includes(nt) && this.canManage()) {
+      this.open('new');
+      this.set('type', nt);
+      this.set('care_sponsor_id', qp.get('sponsor') || '');
+    }
   }
 
   private query(): Record<string, string | number | null> {
@@ -185,6 +206,19 @@ export class HdPackagesPage extends HdPage {
     return parts.join(' · ');
   }
 
+  isSponsored(type: string): boolean { return SPONSORED.includes(type); }
+
+  private loadSponsors(type: string): void {
+    this.sponsors.set([]);
+    this.sponsorsFailed.set(false);
+    if (!SPONSORED.includes(type)) return;
+    this.sponsorsLoading.set(true);
+    this.svc.sponsors({ kind: SPONSOR_KIND[type], status: 'active', per_page: 50 }).subscribe({
+      next: r => { this.sponsors.set(r.items.filter(x => x.status === 'active' && x.package_type === type)); this.sponsorsLoading.set(false); },
+      error: () => { this.sponsorsFailed.set(true); this.sponsorsLoading.set(false); }
+    });
+  }
+
   isPaid(p: { type: string; price: number | null }): boolean { return p.type !== 'free_initial' && Number(p.price) > 0; }
 
   specialtyShare(id: number | null | undefined): number | null {
@@ -246,7 +280,14 @@ export class HdPackagesPage extends HdPage {
     mut(next);
     this.form.set(next);
   }
-  set(k: Exclude<keyof PkForm, 'consultation_types' | 'is_active'>, v: string): void { this.edit(f => { (f as unknown as Record<string, string>)[k] = v; }); }
+  set(k: Exclude<keyof PkForm, 'consultation_types' | 'is_active'>, v: string): void {
+    const wasType = this.form()?.type;
+    this.edit(f => {
+      (f as unknown as Record<string, string>)[k] = v;
+      if (k === 'type' && v !== wasType) f.care_sponsor_id = '';
+    });
+    if (k === 'type' && v !== wasType && this.editing() === 'new') this.loadSponsors(v);
+  }
   setActive(v: boolean): void { this.edit(f => { f.is_active = v; }); }
   toggleCt(k: string, on: boolean): void { this.edit(f => { f.consultation_types = on ? ['online', 'clinic'].filter(x => x === k || f.consultation_types.includes(x)) : f.consultation_types.filter(x => x !== k); }); }
 
@@ -267,7 +308,7 @@ export class HdPackagesPage extends HdPage {
   save(): void {
     const e = this.editing(); const f = this.form();
     if (!e || !f || this.saving() || this.readOnly()) return;
-    const errs = validate(f);
+    const errs = validate(f, e === 'new');
     if (e === 'new' && !this.newSpecialty()) errs['care_specialty_id'] = 'hd.err.required';
     this.errors.set(errs);
     this.shareError.set(false);
@@ -280,7 +321,9 @@ export class HdPackagesPage extends HdPage {
       next: () => { this.saving.set(false); this.close(); this.dialog.toast('success', 'hd.saved'); this.load(); },
       error: err => {
         this.saving.set(false);
-        if (hdErrorCode(err) === 'DOCTOR_SHARE_REQUIRED') { this.shareError.set(true); this.focusShare(); return; }
+        const code = hdErrorCode(err);
+        if (code === 'DOCTOR_SHARE_REQUIRED') { this.shareError.set(true); this.focusShare(); return; }
+        if (code && CODE_FIELD[code]) { this.errors.set({ [CODE_FIELD[code]]: 'hd.code.' + code }); if (code === 'SPONSOR_NOT_ACTIVE') this.loadSponsors(f.type); return; }
         const fe = hdFieldErrors(err);
         if (fe) { this.errors.set(fe); return; }
         this.fail(err);
@@ -326,7 +369,7 @@ function emptyForm(): PkForm {
     type: 'monthly_follow_up', name_en: '', name_ar: '', description_en: '', description_ar: '',
     consultations: '', plan_reviews: '', messages: '', duration_days: '30', response_minutes: '',
     consultation_types: [], price: '', doctor_share_percent: '', max_members: '', repeat_after_days: '',
-    is_active: false, sort_order: '0'
+    is_active: false, sort_order: '0', care_sponsor_id: ''
   };
 }
 
@@ -338,7 +381,8 @@ function toForm(p: HdPackage): PkForm {
     consultations: s(p.consultations), plan_reviews: s(p.plan_reviews), messages: s(p.messages),
     duration_days: s(p.duration_days), response_minutes: s(p.response_minutes),
     consultation_types: [...(p.consultation_types ?? [])], price: s(p.price), doctor_share_percent: s(p.doctor_share_percent),
-    max_members: s(p.max_members), repeat_after_days: s(p.repeat_after_days), is_active: !!p.is_active, sort_order: s(p.sort_order ?? 0)
+    max_members: s(p.max_members), repeat_after_days: s(p.repeat_after_days), is_active: !!p.is_active, sort_order: s(p.sort_order ?? 0),
+    care_sponsor_id: s(p.care_sponsor_id)
   };
 }
 
@@ -354,12 +398,14 @@ function toBody(f: PkForm, isNew: boolean): HdPackageBody {
   };
   if (f.type !== 'free_initial') b.price = numOrNull(f.price) ?? 0;
   if (f.type === 'family') b.max_members = intOrNull(f.max_members);
+  // The sponsor is fixed: sent on create only, refused on edit.
+  if (isNew && SPONSORED.includes(f.type)) b.care_sponsor_id = intOrNull(f.care_sponsor_id);
   if (f.type === 'free_initial') b.repeat_after_days = intOrNull(f.repeat_after_days);
   if (isNew) { b.type = f.type; b.is_active = f.is_active; }
   return b;
 }
 
-function validate(f: PkForm): Record<string, string> {
+function validate(f: PkForm, isNew: boolean): Record<string, string> {
   const e: Record<string, string> = {};
   for (const k of ['name_en', 'name_ar'] as const) {
     const l = f[k].trim().length;
@@ -379,6 +425,11 @@ function validate(f: PkForm): Record<string, string> {
     const p = numOrNull(f.price);
     if (p === null) e['price'] = 'hd.err.required';
     else if (isNaN(p) || p < 0 || p > 1000000 || Math.round(p * 100) !== p * 100) e['price'] = 'hd.pk.err.price';
+  }
+  if (SPONSORED.includes(f.type)) {
+    if (isNew && !intOrNull(f.care_sponsor_id)) e['care_sponsor_id'] = 'hd.pk.err.sponsor';
+    const p = numOrNull(f.price);
+    if (!e['price'] && (p === null || p <= 0)) e['price'] = 'hd.code.SPONSORED_PRICE_REQUIRED';
   }
   const sh = numOrNull(f.doctor_share_percent);
   if (sh !== null && (isNaN(sh) || sh < 0 || sh > 100)) e['doctor_share_percent'] = 'hd.pk.err.share';

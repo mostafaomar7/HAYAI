@@ -5,7 +5,7 @@ import { TPipe } from '../../../../../core/i18n/t.pipe';
 import { AdminArea } from '../../../../../core/services/admin-access.service';
 import { AuthService } from '../../../../../core/services/auth.service';
 import {
-  HD_CATALOGUE_GROUPS, HD_CATALOGUE_KINDS, HD_P4_SEED_SOURCE, HD_SYMPTOM_CONTEXTS,
+  HD_CATALOGUE_CONTEXTS, HD_CATALOGUE_GROUPS, HD_CATALOGUE_KINDS, HD_REF_TO_CONFIRM, HD_SEED_SOURCES,
   HdCatalogueItem, HdCatalogueKind, hdErrorCode, hdFieldErrors
 } from '../../../../../core/services/hayai-doctors.service';
 import { PaginationComponent } from '../../../../../shared/ui/pagination.component/pagination.component';
@@ -40,7 +40,6 @@ export class HdCataloguePage extends HdPage {
 
   readonly kinds = HD_CATALOGUE_KINDS;
   readonly tabs: Tab[] = ['draft', 'approved', 'archived', 'all'];
-  readonly contextKeys = HD_SYMPTOM_CONTEXTS;
   readonly perPage = 25;
 
   kind = signal<HdCatalogueKind>('followup_check');
@@ -62,6 +61,8 @@ export class HdCataloguePage extends HdPage {
   limited = signal(0);
 
   readonly groups = computed(() => HD_CATALOGUE_GROUPS[this.kind()]);
+  /** Symptoms and (P5) problems after discharge take contexts; every other kind refuses them. */
+  readonly contextKeys = computed(() => HD_CATALOGUE_CONTEXTS[this.kind()]);
   readonly myId = computed(() => this.auth.currentUser()?.id ?? null);
   readonly readOnly = computed(() => {
     const e = this.editing();
@@ -146,8 +147,10 @@ export class HdCataloguePage extends HdPage {
   specsText(r: HdCatalogueItem): string {
     return r.specialty_keys?.length ? r.specialty_keys.map(k => this.specNameByKey(k)).join(' · ') : this.i18n.translate('hd.all_specialties');
   }
-  /** Seeded by the P4 migrations: waiting for the medical team. */
-  seeded(r: HdCatalogueItem): boolean { return (r.source ?? '').trim() === HD_P4_SEED_SOURCE; }
+  /** Seeded by the P4/P5 migrations: waiting for the medical team. */
+  seeded(r: HdCatalogueItem): boolean { return HD_SEED_SOURCES.includes((r.source ?? '').trim()); }
+  /** A citation the medical team must check before approving (P5 B). */
+  refToConfirm(r: { source_ref: string | null }): boolean { return (r.source_ref ?? '').toLowerCase().includes(HD_REF_TO_CONFIRM); }
 
   // ------------------------------------------------------- four eyes
 
@@ -281,7 +284,7 @@ function toForm(r: HdCatalogueItem): CForm {
   };
 }
 
-/** The body for this kind: `group` only where the kind has groups, `contexts` only for symptoms. */
+/** The body for this kind: `group` only where the kind has groups, `contexts` only where it takes them. */
 function toBody(kind: HdCatalogueKind, f: CForm, isNew: boolean): Record<string, unknown> {
   const b: Record<string, unknown> = {
     name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
@@ -290,7 +293,7 @@ function toBody(kind: HdCatalogueKind, f: CForm, isNew: boolean): Record<string,
     sort_order: f.sort_order.trim() === '' ? 0 : Number(f.sort_order)
   };
   if (HD_CATALOGUE_GROUPS[kind].length) b['group'] = f.group;
-  if (kind === 'symptom') b['contexts'] = f.contexts.length ? [...f.contexts].sort() : null;
+  if (HD_CATALOGUE_CONTEXTS[kind].length) b['contexts'] = f.contexts.length ? [...f.contexts].sort() : null;
   if (isNew) { b['kind'] = kind; b['key'] = f.key.trim(); }
   return b;
 }

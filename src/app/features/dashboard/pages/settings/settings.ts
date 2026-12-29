@@ -19,6 +19,10 @@ interface SettingGroup {
 /** Roughly what a monthly allowance buys, so the number means something. */
 const TOKENS_PER_ANSWER = 1667;
 
+/** P5 F: the discharge follow-up steps, `day:kind` pairs. */
+const SCHEDULE_KEY = 'hayai_doctors.discharge_default_schedule';
+const SCHEDULE_KINDS = ['confirm_receipt', 'symptom_survey', 'appointment_or_wound', 'progress_review', 'recovery_assessment'];
+
 /**
  * `app_version.patient.force_update` -> `Patient · Force update`.
  *
@@ -120,6 +124,39 @@ export class Settings {
     const token = 'settings.desc.' + row.key;
     const t = this.i18n.translate(token);
     return t !== token ? t : row.description;
+  }
+
+  /** A second help line of ours, under the description (P5: `medical_tourism.tourists_only`). */
+  extraOf(row: PlatformSetting): string | null {
+    const token = 'settings.extra.' + row.key;
+    const t = this.i18n.translate(token);
+    return t !== token ? t : null;
+  }
+
+  /**
+   * The discharge follow-up schedule is text the server never checks on save,
+   * and one bad part makes it ignore the whole value at use. So the page is the
+   * only check: the reason it would be ignored, or null (empty is the default).
+   */
+  scheduleProblem(row: PlatformSetting): string | null {
+    if (row.key !== SCHEDULE_KEY) return null;
+    const v = this.valueOf(row);
+    const text = v === null || v === undefined ? '' : String(v).trim();
+    if (!text) return null;
+    const parts = text.split(',').map(p => p.trim());
+    if (parts.length > 10) return 'settings.schedule.err.too_many';
+    const seen = new Set<string>();
+    for (const part of parts) {
+      if (!/^\d{1,3}\s*:\s*[a-z_]+$/.test(part)) return 'settings.schedule.err.format';
+      const [d, k] = part.split(':').map(x => x.trim());
+      const day = Number(d);
+      if (day < 1 || day > 90) return 'settings.schedule.err.day';
+      if (!SCHEDULE_KINDS.includes(k)) return 'settings.schedule.err.kind';
+      const pair = day + ':' + k;
+      if (seen.has(pair)) return 'settings.schedule.err.repeat';
+      seen.add(pair);
+    }
+    return null;
   }
 
   /**
@@ -269,6 +306,15 @@ export class Settings {
   async save(): Promise<void> {
     const changes = this.edits();
     if (!Object.keys(changes).length) return;
+
+    // A schedule the server would ignore whole is not saved: fix it or empty it.
+    const sched = this.rows().find(r => r.key === SCHEDULE_KEY && r.key in changes);
+    const problem = sched ? this.scheduleProblem(sched) : null;
+    if (sched && problem) {
+      this.errors.set({ [sched.key]: this.i18n.translate(problem) });
+      this.formError.set('settings.fix_errors');
+      return;
+    }
 
     // Turning the master AI switch off silences every assistant on the
     // platform, so it is confirmed rather than saved on a single click.
